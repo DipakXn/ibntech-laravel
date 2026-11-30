@@ -552,7 +552,9 @@
         .ibn-visitor-analytics__filter-row label {
             display: grid;
             gap: 0.35rem;
-            min-width: 11rem;
+            flex: 1 1 11rem;
+            min-width: min(11rem, 100%);
+            max-width: 100%;
             color: var(--ibn-text-muted);
             font-size: 0.78rem;
             font-weight: 700;
@@ -562,6 +564,10 @@
 
         .ibn-visitor-analytics__filter-row select,
         .ibn-visitor-analytics__filter-row input {
+            box-sizing: border-box;
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
             min-height: 2.5rem;
             border: 1px solid var(--ibn-border-strong);
             border-radius: 0.8rem;
@@ -606,6 +612,7 @@
 
         .ibn-visitor-analytics__pager {
             display: flex;
+            flex-wrap: wrap;
             align-items: center;
             justify-content: flex-end;
             gap: 0.75rem;

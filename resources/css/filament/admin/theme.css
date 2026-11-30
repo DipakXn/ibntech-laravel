@@ -86,6 +86,33 @@ body.fi-body {
     gap: 1.25rem;
 }
 
+.fi-main {
+    min-width: 0;
+}
+
+.fi-page,
+.fi-page-content,
+.fi-section,
+.fi-ta-ctn,
+.fi-wi-widget,
+.ibn-widget-card {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.fi-section.fi-section-not-contained:not(.fi-aside) {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.fi-section-header,
+.fi-section-header-content,
+.fi-section-header-text-ctn,
+.fi-wi-chart,
+.fi-wi-chart canvas {
+    min-width: 0;
+    max-width: 100%;
+}
+
 .fi-page,
 .fi-ta-ctn,
 .fi-section,
@@ -327,6 +354,33 @@ body.fi-body {
     border-end-end-radius: 1rem;
 }
 
+@media (max-width: 639px) {
+    .fi-ta-table.fi-ta-table-stacked-on-mobile {
+        border-collapse: collapse;
+        border-spacing: 0;
+    }
+
+    .fi-ta-table.fi-ta-table-stacked-on-mobile tbody tr {
+        box-shadow: none;
+    }
+
+    .fi-ta-table.fi-ta-table-stacked-on-mobile .fi-ta-cell,
+    .fi-ta-table.fi-ta-table-stacked-on-mobile .fi-ta-header-cell {
+        border-radius: 0;
+        border-inline: 0;
+    }
+
+    .fi-ta-table.fi-ta-table-stacked-on-mobile .fi-ta-cell,
+    .fi-ta-table.fi-ta-table-stacked-on-mobile .fi-ta-cell-content {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .fi-ta-table.fi-ta-table-stacked-on-mobile .fi-ta-actions {
+        white-space: normal;
+    }
+}
+
 .fi-pagination {
     border-top: 1px solid var(--ibn-border);
     padding-top: 1rem;
@@ -429,9 +483,55 @@ body.fi-body {
 .ibn-topbar-chip__dot {
     width: 0.55rem;
     height: 0.55rem;
+    flex: none;
     border-radius: 999px;
     background: var(--ibn-primary);
     box-shadow: 0 0 0 0.3rem rgba(76, 175, 80, 0.16);
+}
+
+@media (max-width: 1023px) {
+    .fi-topbar .fi-topbar-open-sidebar-btn,
+    .fi-topbar .fi-topbar-close-sidebar-btn {
+        order: 1;
+        flex: none;
+    }
+
+    .fi-topbar .ibn-topbar-chip {
+        order: 2;
+        flex: 0 1 auto;
+        min-width: 5.5rem;
+        max-width: min(11rem, 42vw);
+        overflow: hidden;
+    }
+
+    .fi-topbar .fi-topbar-end {
+        order: 3;
+        flex: 1 1 0;
+        min-width: 0;
+    }
+
+    .fi-topbar .fi-global-search-ctn,
+    .fi-topbar .fi-global-search,
+    .fi-topbar .fi-global-search .fi-input-wrp {
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    .ibn-topbar-chip > span:not(.ibn-topbar-chip__dot) {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .fi-dropdown-panel {
+        max-width: calc(100vw - 1.5rem) !important;
+    }
+
+    .fi-modal:not(.fi-modal-slide-over) > .fi-modal-window-ctn > .fi-modal-window {
+        box-sizing: border-box;
+        max-width: calc(100vw - 2rem);
+    }
 }
 
 .ibn-login-kicker,
@@ -1391,31 +1491,33 @@ body.fi-body.ibn-login-screen,
     padding-block: 0.7rem;
 }
 
-.fi-body.fi-body-has-sidebar-collapsible-on-desktop .fi-main-sidebar:not(.fi-sidebar-open) {
-    width: var(--collapsed-sidebar-width) !important;
-}
+@media (min-width: 1024px) {
+    .fi-body.fi-body-has-sidebar-collapsible-on-desktop .fi-main-sidebar:not(.fi-sidebar-open) {
+        width: var(--collapsed-sidebar-width) !important;
+    }
 
-.fi-body.fi-body-has-sidebar-collapsible-on-desktop .fi-main-sidebar:not(.fi-sidebar-open) .fi-sidebar-nav {
-    padding-inline: 0.6rem;
-}
+    .fi-body.fi-body-has-sidebar-collapsible-on-desktop .fi-main-sidebar:not(.fi-sidebar-open) .fi-sidebar-nav {
+        padding-inline: 0.6rem;
+    }
 
-.fi-body.fi-body-has-sidebar-collapsible-on-desktop .fi-main-sidebar:not(.fi-sidebar-open) .fi-sidebar-nav-groups {
-    gap: 0.9rem;
-}
+    .fi-body.fi-body-has-sidebar-collapsible-on-desktop .fi-main-sidebar:not(.fi-sidebar-open) .fi-sidebar-nav-groups {
+        gap: 0.9rem;
+    }
 
-.fi-body.fi-body-has-sidebar-collapsible-on-desktop .fi-main-sidebar:not(.fi-sidebar-open) .fi-sidebar-group-btn,
-.fi-body.fi-body-has-sidebar-collapsible-on-desktop .fi-main-sidebar:not(.fi-sidebar-open) .fi-sidebar-item-btn {
-    justify-content: center;
-    padding-inline: 0.55rem;
-}
+    .fi-body.fi-body-has-sidebar-collapsible-on-desktop .fi-main-sidebar:not(.fi-sidebar-open) .fi-sidebar-group-btn,
+    .fi-body.fi-body-has-sidebar-collapsible-on-desktop .fi-main-sidebar:not(.fi-sidebar-open) .fi-sidebar-item-btn {
+        justify-content: center;
+        padding-inline: 0.55rem;
+    }
 
-.fi-body.fi-body-has-sidebar-collapsible-on-desktop .fi-main-sidebar:not(.fi-sidebar-open) .fi-sidebar-header {
-    padding-inline: 0.35rem;
+    .fi-body.fi-body-has-sidebar-collapsible-on-desktop .fi-main-sidebar:not(.fi-sidebar-open) .fi-sidebar-header {
+        padding-inline: 0.35rem;
+    }
 }
 
 @media (max-width: 768px) {
     .fi-main-ctn {
-        padding: 0.85rem;
+        padding: 0;
     }
 
     .fi-page,
@@ -1454,6 +1556,15 @@ body.fi-body.ibn-login-screen,
     .ibn-dashboard-kpis,
     .ibn-dashboard-split {
         grid-template-columns: 1fr;
+    }
+
+    .fi-header-actions-ctn {
+        width: 100%;
+    }
+
+    .fi-header-actions-ctn > .fi-ac {
+        flex-wrap: wrap;
+        width: 100%;
     }
 }
 
@@ -2314,8 +2425,10 @@ body.fi-body.ibn-login-screen,
     mask: var(--ibn-actions-chevron) center / contain no-repeat;
 }
 
-.fi-ta-actions {
-    white-space: nowrap;
+@media (min-width: 640px) {
+    .fi-ta-actions {
+        white-space: nowrap;
+    }
 }
 
 .fi-page:has(.ibn-user-guide) {
@@ -2486,6 +2599,7 @@ body.fi-body.ibn-login-screen,
 
 .ibn-user-guide__prose {
     margin-top: 1.1rem;
+    overflow-x: auto;
     color: var(--ibn-text);
     font-size: 0.96rem;
     line-height: 1.65;
@@ -3233,6 +3347,12 @@ body.fi-body.ibn-login-screen,
     margin: 0 0 0.85rem;
 }
 
+@media (max-width: 480px) {
+    .ibn-media-panel-facts {
+        grid-template-columns: 1fr;
+    }
+}
+
 .ibn-media-panel-facts dt,
 .ibn-media-panel-label {
     margin-bottom: 0.2rem;
@@ -3377,9 +3497,17 @@ body.fi-body.ibn-login-screen,
 .ibn-health-monitor__status-header,
 .ibn-health-monitor__check-header {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
-    gap: 1rem;
+    gap: 0.75rem 1rem;
     align-items: flex-start;
+}
+
+.ibn-health-monitor__status-header > :first-child,
+.ibn-health-monitor__check-header > :first-child,
+.ibn-health-monitor__check-header h3 {
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .ibn-health-monitor__status-meta {
@@ -3415,7 +3543,7 @@ body.fi-body.ibn-login-screen,
 .ibn-health-monitor__checks {
     display: grid;
     gap: 1rem;
-    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
 }
 
 .ibn-health-monitor__check h3 {

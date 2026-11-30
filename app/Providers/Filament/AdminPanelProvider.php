@@ -23,6 +23,7 @@ use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
 use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Table;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -38,6 +39,10 @@ class AdminPanelProvider extends PanelProvider
 {
     public function boot(): void
     {
+        Table::configureUsing(function (Table $table): void {
+            $table->stackedOnMobile();
+        });
+
         $this->app->booted(function (): void {
             self::relocateLoginRoute();
         });

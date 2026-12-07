@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\User;
 use App\Models\WebsiteSetting;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Str;
 
 class MaintenanceMode
 {
@@ -23,11 +24,37 @@ class MaintenanceMode
         }
     }
 
+    public function bypassSecret(): ?string
+    {
+        try {
+            $secret = WebsiteSetting::query()->value('maintenance_bypass_secret');
+
+            return is_string($secret) && $secret !== '' ? $secret : null;
+        } catch (QueryException $exception) {
+            if ($this->isSettingUnavailable($exception)) {
+                return null;
+            }
+
+            throw $exception;
+        }
+    }
+
     public function set(bool $enabled, ?User $actor = null): void
     {
         $settings = app(WebsiteSettingService::class);
         $record = $settings->current();
+        $wasEnabled = (bool) $record->maintenance_enabled;
+
         $record->maintenance_enabled = $enabled;
+
+        if ($enabled) {
+            if (! $wasEnabled || ! is_string($record->maintenance_bypass_secret) || $record->maintenance_bypass_secret === '') {
+                $record->maintenance_bypass_secret = Str::random();
+            }
+        } else {
+            $record->maintenance_bypass_secret = null;
+        }
+
         $record->save();
         $settings->forget();
 
@@ -41,7 +68,11 @@ class MaintenanceMode
     {
         $message = strtolower($exception->getMessage());
 
-        if (! str_contains($message, 'maintenance_enabled') && ! str_contains($message, 'website_settings')) {
+        if (
+            ! str_contains($message, 'maintenance_enabled')
+            && ! str_contains($message, 'maintenance_bypass_secret')
+            && ! str_contains($message, 'website_settings')
+        ) {
             return false;
         }
 

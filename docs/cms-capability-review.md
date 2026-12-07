@@ -71,7 +71,7 @@ The sidebar is Workspace, Content, Sales, and Administration. Authors see the si
 | SMTP, queues, logs | Mail settings, a test send, email logs, a queue monitor, and application logs. The right place to see why a lead email never arrived. | Operational, and already sufficient. |
 | Cookie management | Categories, a cookie registry, integrations, consent copy, and accept, reject, and custom counts. | Counts are lifetime totals, not a date range. Enough for operating the banner, thin as a compliance report. |
 | Visitor analytics | First-party visitors and page views, with ranges, content type, and excluded IPs. | No conversions, and no referrer or campaign breakdown. |
-| Cache, Cloudflare, maintenance | Separate cache actions, Cloudflare purge, and a public maintenance page. The public toolbar can clear application cache for administrators. | Solid. Keep these as their own screens. |
+| Cache, Cloudflare, maintenance | Separate cache actions, Cloudflare purge, and **Maintenance Mode** (DB toggle, 503 page, login/API/`/up` exclusions, administrator session bypass, emergency bypass URL + `laravel_maintenance` cookie on enable/login). Deploy `php artisan down` is a separate path for releases. The public toolbar links cache and maintenance for administrators. | Solid. Keep these as their own screens. |
 | User guide | In-panel handbook for administrators, grouped and searchable. | A few topics describe content blocks on pages and industries that the forms do not offer. Update those topics when the forms change. |
 
 ## What to do next

@@ -55,6 +55,7 @@ class WebsiteSetting extends Model implements HasMedia
         'custom_head_code',
         'custom_body_end_code',
         'maintenance_enabled',
+        'maintenance_bypass_secret',
     ];
 
     protected function casts(): array

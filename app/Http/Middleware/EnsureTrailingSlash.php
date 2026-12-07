@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\MaintenanceMode;
 use App\Support\PathPageUrl;
 use Closure;
 use Illuminate\Http\Request;
@@ -18,7 +19,12 @@ class EnsureTrailingSlash
 
         $path = $request->getPathInfo();
 
-        if ($path === '/' || $this->isAssetRequest($path) || $this->isLivewireEndpoint($path)) {
+        if (
+            $path === '/'
+            || $this->isAssetRequest($path)
+            || $this->isLivewireEndpoint($path)
+            || $this->isMaintenanceBypassPath($request)
+        ) {
             return $next($request);
         }
 
@@ -56,6 +62,23 @@ class EnsureTrailingSlash
         $prefix = EndpointResolver::prefix();
 
         return $path === $prefix || str_starts_with($path, $prefix.'/');
+    }
+
+    protected function isMaintenanceBypassPath(Request $request): bool
+    {
+        $maintenance = app(MaintenanceMode::class);
+
+        if (! $maintenance->enabled()) {
+            return false;
+        }
+
+        $secret = $maintenance->bypassSecret();
+
+        if (! is_string($secret) || $secret === '') {
+            return false;
+        }
+
+        return trim($request->getPathInfo(), '/') === $secret;
     }
 
     protected function normalizeRequestPath(Request $request, string $path): Request

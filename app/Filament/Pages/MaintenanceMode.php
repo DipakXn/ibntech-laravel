@@ -15,6 +15,8 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Foundation\Http\MaintenanceModeBypassCookie;
+use Illuminate\Support\Facades\Cookie;
 
 /**
  * @property-read Schema $form
@@ -102,7 +104,7 @@ class MaintenanceMode extends Page
         return Action::make('confirmEnable')
             ->requiresConfirmation()
             ->modalHeading('Enable maintenance mode?')
-            ->modalDescription('Public visitors will see the maintenance page until you turn this off. Signed-in administrators can still browse the website and this panel.')
+            ->modalDescription('Public visitors will see the maintenance page until you turn this off. Signed-in administrators can still browse the website and this panel. After you enable maintenance, an emergency bypass link is shown—bookmark it for production.')
             ->modalSubmitActionLabel('Enable maintenance mode')
             ->action(function (): void {
                 $this->store(true);
@@ -112,18 +114,38 @@ class MaintenanceMode extends Page
     private function store(bool $enabled): void
     {
         $actor = auth()->user();
+        $maintenance = app(MaintenanceModeService::class);
 
-        app(MaintenanceModeService::class)->set(
+        $maintenance->set(
             $enabled,
             $actor instanceof User ? $actor : null,
         );
 
+        if ($enabled) {
+            $secret = $maintenance->bypassSecret();
+
+            if ($actor instanceof User && $actor->isAdministrator() && is_string($secret) && $secret !== '') {
+                Cookie::queue(MaintenanceModeBypassCookie::create($secret));
+            }
+        }
+
         $this->fillForm();
 
-        Notification::make()
+        $notification = Notification::make()
             ->success()
-            ->title($enabled ? 'Maintenance mode enabled' : 'Maintenance mode disabled')
-            ->send();
+            ->title($enabled ? 'Maintenance mode enabled' : 'Maintenance mode disabled');
+
+        if ($enabled) {
+            $secret = $maintenance->bypassSecret();
+
+            if (is_string($secret) && $secret !== '') {
+                $notification->body(
+                    'Emergency bypass URL: '.url('/'.$secret).'. Bookmark this link and share it only with administrators.'
+                );
+            }
+        }
+
+        $notification->send();
     }
 
     private function fillForm(): void

@@ -5,12 +5,15 @@ namespace Tests\Feature;
 use App\Filament\Auth\Login;
 use App\Filament\Pages\MaintenanceMode as MaintenanceModePage;
 use App\Filament\Pages\WebsiteSettings;
+use App\Listeners\QueueMaintenanceBypassCookieForAdministrator;
 use App\Models\Page;
 use App\Models\User;
 use App\Models\WebsiteSetting;
 use App\Services\MaintenanceMode;
 use App\Services\WebsiteSettingService;
 use Filament\Actions\Action;
+use Illuminate\Auth\Events\Login as LoginEvent;
+use Illuminate\Foundation\Http\MaintenanceModeBypassCookie;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Livewire\Livewire;
@@ -81,6 +84,9 @@ class MaintenanceModeTest extends TestCase
         $component->call('callMountedAction')
             ->assertNotified('Maintenance mode enabled');
 
+        $secret = app(MaintenanceMode::class)->bypassSecret();
+        $this->assertIsString($secret);
+        $this->assertNotSame('', $secret);
         $this->assertTrue(app(MaintenanceMode::class)->enabled());
         $this->assertTrue((bool) WebsiteSetting::query()->value('maintenance_enabled'));
 
@@ -109,6 +115,87 @@ class MaintenanceModeTest extends TestCase
 
         $this->assertNull($component->instance()->getMountedAction());
         $this->assertFalse(app(MaintenanceMode::class)->enabled());
+        $this->assertNull(WebsiteSetting::query()->value('maintenance_bypass_secret'));
+    }
+
+    public function test_enabling_maintenance_generates_secret_and_disabling_clears_it(): void
+    {
+        $admin = $this->administrator();
+        $maintenance = app(MaintenanceMode::class);
+
+        $maintenance->set(true, $admin);
+        $firstSecret = $maintenance->bypassSecret();
+        $this->assertIsString($firstSecret);
+
+        $maintenance->set(true, $admin);
+        $this->assertSame($firstSecret, $maintenance->bypassSecret());
+
+        $maintenance->set(false, $admin);
+        $this->assertNull($maintenance->bypassSecret());
+        $this->assertNull(WebsiteSetting::query()->value('maintenance_bypass_secret'));
+    }
+
+    public function test_guest_can_use_bypass_secret_url_to_reach_the_public_site(): void
+    {
+        $this->homePage();
+        app(MaintenanceMode::class)->set(true, $this->administrator());
+        $secret = app(MaintenanceMode::class)->bypassSecret();
+        $this->assertIsString($secret);
+
+        $this->get('/')->assertServiceUnavailable();
+
+        $redirect = $this->get('/'.$secret);
+        $redirect->assertRedirect();
+        $redirect->assertCookie('laravel_maintenance');
+
+        $bypassCookie = $redirect->getCookie('laravel_maintenance');
+        $this->assertNotNull($bypassCookie);
+
+        $this->withCookie($bypassCookie->getName(), $bypassCookie->getValue())
+            ->get('/')
+            ->assertOk()
+            ->assertSee('site-ibn-header', false)
+            ->assertDontSee('We\'ll Be Back Soon!', false);
+    }
+
+    public function test_guest_with_a_valid_bypass_cookie_can_browse_the_public_site(): void
+    {
+        $this->homePage();
+        app(MaintenanceMode::class)->set(true, $this->administrator());
+        $secret = app(MaintenanceMode::class)->bypassSecret();
+        $this->assertIsString($secret);
+
+        $cookie = MaintenanceModeBypassCookie::create($secret);
+
+        $this->withCookie($cookie->getName(), $cookie->getValue())
+            ->get('/')
+            ->assertOk()
+            ->assertSee('site-ibn-header', false)
+            ->assertDontSee('We\'ll Be Back Soon!', false);
+    }
+
+    public function test_administrator_login_queues_bypass_cookie_while_maintenance_is_active(): void
+    {
+        $this->homePage();
+        $admin = $this->administrator();
+        app(MaintenanceMode::class)->set(true, $admin);
+
+        app(QueueMaintenanceBypassCookieForAdministrator::class)->handle(
+            new LoginEvent('web', $admin, false),
+        );
+
+        $queuedCookieResponse = $this->get('/');
+        $queuedCookieResponse->assertServiceUnavailable();
+        $queuedCookieResponse->assertCookie('laravel_maintenance');
+
+        $bypassCookie = $queuedCookieResponse->getCookie('laravel_maintenance');
+        $this->assertNotNull($bypassCookie);
+
+        $this->withCookie($bypassCookie->getName(), $bypassCookie->getValue())
+            ->get('/')
+            ->assertOk()
+            ->assertSee('site-ibn-header', false)
+            ->assertDontSee('We\'ll Be Back Soon!', false);
     }
 
     public function test_public_visitors_receive_the_standalone_maintenance_page(): void
@@ -255,6 +342,7 @@ class MaintenanceModeTest extends TestCase
             app(WebsiteSettingService::class)->defaultAttributes()
         );
         $settings->maintenance_enabled = true;
+        $settings->maintenance_bypass_secret = 'test-bypass-secret-value';
         $settings->save();
 
         Livewire::test(WebsiteSettings::class)
@@ -265,6 +353,7 @@ class MaintenanceModeTest extends TestCase
         $settings->refresh();
 
         $this->assertTrue($settings->maintenance_enabled);
+        $this->assertSame('test-bypass-secret-value', $settings->maintenance_bypass_secret);
         $this->assertSame('IBN During Maintenance', $settings->site_name);
         $this->assertTrue(app(MaintenanceMode::class)->enabled());
     }

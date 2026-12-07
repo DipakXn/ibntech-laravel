@@ -1071,6 +1071,8 @@ php artisan down --secret="ibn-deploy-2026"
 - [ ] Restart queue workers (`php artisan queue:restart` or rely on cron `--stop-when-empty`).
 - [ ] Disable maintenance mode (`php artisan up`).
 
+**Note:** Deploy maintenance (`artisan down` / `up` and `storage/framework/maintenance.php`) is separate from **Maintenance Mode** in Filament (`website_settings.maintenance_enabled`). The panel toggle does not run those Artisan commands. If editors enabled CMS maintenance for content work, turn it off under **Administration → Maintenance Mode** after verification.
+
 ### Phase 3: Post-Deployment Verification
 
 - [ ] Verify homepage and key content modules load under HTTPS.

@@ -126,6 +126,7 @@ class WebsiteSettingService
             'custom_head_code' => null,
             'custom_body_end_code' => null,
             'maintenance_enabled' => false,
+            'maintenance_bypass_secret' => null,
         ];
     }
 

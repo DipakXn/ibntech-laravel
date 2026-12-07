@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Listeners\QueueMaintenanceBypassCookieForAdministrator;
 use App\Mail\OutgoingMailLogTracker;
 use App\Models\Article;
 use App\Models\Blog;
@@ -38,6 +39,7 @@ use App\Support\Health\TlsCertificateProbe;
 use App\Support\Mail\SmtpExceptionSanitizer;
 use App\Support\MediaLibrary\LegacyMediaColumns;
 use App\Support\Users\PasswordPolicy;
+use Illuminate\Auth\Events\Login;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Queue\Events\JobFailed;
@@ -107,6 +109,8 @@ class AppServiceProvider extends ServiceProvider
         } catch (\Throwable) {
             // SMTP settings table may not exist yet during early setup.
         }
+
+        Event::listen(Login::class, QueueMaintenanceBypassCookieForAdministrator::class);
 
         Event::listen(JobProcessing::class, function (): void {
             try {

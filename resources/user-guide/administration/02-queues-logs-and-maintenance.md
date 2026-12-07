@@ -1,9 +1,9 @@
 ---
 title: Queues, logs, and maintenance
 group: Administration
-summary: Inspect failed jobs, read application logs, and clear cache without touching content.
+summary: Inspect failed jobs, read application logs, clear cache, and take the public site offline for maintenance without touching content.
 sort: 20
-keywords: queue, failed job, log viewer, cache, cache management, compiled views, QUEUE_MONITOR_MAX, website health, scheduler, ssl
+keywords: queue, failed job, log viewer, cache, cache management, compiled views, QUEUE_MONITOR_MAX, website health, scheduler, ssl, maintenance mode, bypass, emergency
 ---
 
 These screens are administrator-only. None of them deletes CMS content.
@@ -52,6 +52,49 @@ The page also shows the cache store name and whether a route or configuration ca
 The public-site toolbar **Clear cache** button asks for confirmation, then runs only the application-cache clear, and only for administrators.
 
 Run these after a deploy or after a settings change that still looks stale. They do not rebuild configuration, routes, or views, they do not move content to trash, and they do not purge Cloudflare. Cloudflare is a separate screen.
+
+Do not confuse **Cache Management** with **Maintenance Mode**. Cache actions refresh framework caches. Maintenance Mode hides the public website behind a standalone maintenance page until you turn it off.
+
+## Maintenance Mode
+
+Open **Administration → Maintenance Mode**. The screen is also linked from the public-site administrator toolbar as **Maintenance Mode**.
+
+Only administrators can open this screen. Turning maintenance on asks you to confirm first. Disabling saves immediately.
+
+| State | What visitors see | What administrators see |
+|---|---|---|
+| Off | The normal public website | The normal public website and this panel |
+| On | A branded **503** maintenance page (no site header or footer) | The public website and this panel still work for signed-in administrators |
+
+Maintenance is stored in website settings (`maintenance_enabled`). It survives an application-cache clear. **Website settings** cannot change this flag; use **Maintenance Mode** only.
+
+### What stays available while maintenance is on
+
+These public routes are excluded from the maintenance page:
+
+- Health check (`/up`)
+- CMS sign-in (`/ibn-tech-cms-login`) and password reset
+- API routes under `/api`
+- The admin panel (`/admin` and its routes use a separate middleware stack)
+- Livewire requests needed for sign-in (other guest Livewire updates stay blocked)
+
+### Emergency bypass URL and cookie
+
+When you enable maintenance, the success notification shows an **emergency bypass URL** (a random path on this site, for example `https://yoursite.example/AbCdEf123...`). **Bookmark that link** for production. Share it only with other administrators.
+
+That URL is not the same as deploy-time `php artisan down` bypass links. This CMS toggle does not write `storage/framework/down` or call `php artisan down`.
+
+How bypass works:
+
+1. **Secret URL** — Anyone who opens the bypass URL once gets a `laravel_maintenance` cookie and can browse the public site until the cookie expires (12 hours), even without signing in. Treat the URL like a password.
+2. **Enabling administrator** — Your browser receives the same bypass cookie when you turn maintenance on, in addition to session access.
+3. **Sign-in during maintenance** — When an administrator signs in at the CMS login page while maintenance is on, the application queues the same bypass cookie on the next response so a later public visit does not require the secret URL.
+
+Signed-in administrators can always browse the public site during maintenance through their session, even without the cookie.
+
+When you disable maintenance, the stored bypass secret is cleared. The old bypass URL stops working.
+
+While maintenance is on, **Website health** may show a **Warning** because the public HTTP check sees **503**. That is expected until you disable maintenance.
 
 ## Website health
 

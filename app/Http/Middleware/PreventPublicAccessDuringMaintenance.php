@@ -5,8 +5,10 @@ namespace App\Http\Middleware;
 use App\Filament\Auth\Login;
 use App\Models\User;
 use App\Services\MaintenanceMode;
+use App\Support\Maintenance\MaintenanceRouteExclusions;
 use Closure;
 use Filament\Facades\Filament;
+use Illuminate\Foundation\Http\MaintenanceModeBypassCookie;
 use Illuminate\Http\Request;
 use Livewire\Mechanisms\HandleRequests\EndpointResolver;
 use Symfony\Component\HttpFoundation\Response;
@@ -15,7 +17,25 @@ class PreventPublicAccessDuringMaintenance
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if (! app(MaintenanceMode::class)->enabled() || $this->allows($request)) {
+        $maintenance = app(MaintenanceMode::class);
+
+        if (! $maintenance->enabled()) {
+            return $next($request);
+        }
+
+        if (MaintenanceRouteExclusions::matches($request)) {
+            return $next($request);
+        }
+
+        $secret = $maintenance->bypassSecret();
+
+        if (is_string($secret) && $secret !== '' && trim($request->path(), '/') === $secret) {
+            return redirect()->intended('/')->withCookie(
+                MaintenanceModeBypassCookie::create($secret)
+            );
+        }
+
+        if ($this->allows($request, $secret)) {
             return $next($request);
         }
 
@@ -27,19 +47,34 @@ class PreventPublicAccessDuringMaintenance
             ->header('X-Robots-Tag', 'noindex');
     }
 
-    private function allows(Request $request): bool
+    private function allows(Request $request, ?string $secret): bool
     {
+        if ($this->hasValidBypassCookie($request, $secret)) {
+            return true;
+        }
+
         $user = $request->user();
 
         if ($user instanceof User && $user->isAdministrator()) {
             return true;
         }
 
-        if ($this->isExcludedPath($request)) {
-            return true;
+        return $this->isLivewireEndpoint($request) && $this->allowsLivewire($request, $user);
+    }
+
+    private function hasValidBypassCookie(Request $request, ?string $secret): bool
+    {
+        if (! is_string($secret) || $secret === '') {
+            return false;
         }
 
-        return $this->isLivewireEndpoint($request) && $this->allowsLivewire($request, $user);
+        $cookie = $request->cookie('laravel_maintenance');
+
+        if (! is_string($cookie) || $cookie === '') {
+            return false;
+        }
+
+        return MaintenanceModeBypassCookie::isValid($cookie, $secret);
     }
 
     private function allowsLivewire(Request $request, mixed $user): bool
@@ -49,21 +84,6 @@ class PreventPublicAccessDuringMaintenance
         }
 
         return $this->isAuthenticationReferer($request);
-    }
-
-    private function isExcludedPath(Request $request): bool
-    {
-        if ($request->is('up') || $request->is('api') || $request->is('api/*')) {
-            return true;
-        }
-
-        $path = $this->normalizedPath($request->getPathInfo());
-
-        if ($path === '/'.Login::ROUTE_PATH) {
-            return true;
-        }
-
-        return str_contains($path, '/password-reset');
     }
 
     private function isLivewireEndpoint(Request $request): bool

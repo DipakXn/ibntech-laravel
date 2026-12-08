@@ -3,7 +3,7 @@ title: Queues, logs, and maintenance
 group: Administration
 summary: Inspect failed jobs, read application logs, clear cache, and take the public site offline for maintenance without touching content.
 sort: 20
-keywords: queue, failed job, log viewer, cache, cache management, compiled views, QUEUE_MONITOR_MAX, website health, scheduler, ssl, maintenance mode, bypass, emergency
+keywords: queue, failed job, log viewer, cache, cache management, compiled views, QUEUE_MONITOR_MAX, QUEUE_BUSY_ALERT_TO, website health, scheduler, ssl, maintenance mode, bypass, emergency
 ---
 
 These screens are administrator-only. None of them deletes CMS content.
@@ -15,12 +15,20 @@ Open **Administration → Queue monitor**.
 The page shows the database queue backlog, reserved jobs, failed jobs, and the monitoring threshold from `QUEUE_MONITOR_MAX`.
 
 1. Choose **Refresh** to reload the counts.
-2. Expand a failed job to read its exception.
-3. **Retry** pushes that one job back onto its original queue and removes that failed-job row. Other jobs, sessions, cache, and CMS records stay as they are.
+2. Use **Restart queue workers** to signal long-running workers to exit after their current job (for example after a deploy). This does not start or stop processes on the server by itself.
+3. Expand a failed job to read its exception.
+4. **Retry** pushes that one job back onto its original queue and removes that failed-job row.
+5. **Delete** removes one failed-job record without re-queuing it.
+6. **Flush failed jobs** deletes every row in the failed jobs table.
+7. **Clear queue** on a backlog row permanently removes pending, delayed, and reserved jobs on that queue name only.
 
-Form notification mail and media conversions are the jobs you will see most often. Media work belongs on the `media` queue. A worker for that queue needs a long timeout because image conversions are slow.
+Each destructive action asks for confirmation. Other jobs, sessions, cache, and CMS records stay as they are unless you clear a specific queue.
 
-If the backlog stays high, the server worker is not running. The panel can retry a failed job; it does not replace a stopped worker.
+Form notification mail uses two queue steps: a `SendLeadSubmissionNotification` job, then a separate queued mail job. Media conversions use the `media` queue. A worker for that queue needs a long timeout because image conversions are slow.
+
+When the monitored queue hits `QUEUE_MONITOR_MAX`, the scheduler raises a busy event. Administrators can receive a rate-limited email (see `QUEUE_BUSY_ALERT_TO` and `QUEUE_BUSY_ALERT_THROTTLE_MINUTES` in the environment reference).
+
+If the backlog stays high, the server worker is not running. The panel can retry a failed job or clear a stuck queue; it does not replace a stopped worker.
 
 ## Application logs
 

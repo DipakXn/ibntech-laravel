@@ -431,6 +431,8 @@ Copy `.env.example` to `.env` and configure the following variables:
 | `QUEUE_CONNECTION` | `database` | Can be `redis` |
 | `QUEUE_FAILED_DRIVER` | `database-uuids` | |
 | `QUEUE_MONITOR_MAX` | `100` | Backlog threshold for queue monitor alert |
+| `QUEUE_BUSY_ALERT_TO` | _(empty)_ | Comma-separated queue-busy alert recipients; falls back to administrator users |
+| `QUEUE_BUSY_ALERT_THROTTLE_MINUTES` | `30` | Minimum minutes between busy alerts per connection/queue |
 
 ### Redis (optional)
 
@@ -590,13 +592,14 @@ An admin-only **Queue Monitor** page is available at `/admin/queue-monitor` disp
 - Jobs failed in the last 24 hours
 - Last 10 failed job exceptions
 - Configurable backlog alert threshold (`QUEUE_MONITOR_MAX`)
+- Actions to retry or delete failed jobs, flush all failed jobs, clear a queue, and signal `queue:restart`
 
 > **No Laravel Horizon is configured.** Queue management is done via the built-in Filament Queue Monitor page.
 
 ### Queue Event Logging (`AppServiceProvider`)
 
 - `JobFailed` events log an error with connection, queue, job class, job ID, and exception details
-- `QueueBusy` events log a warning when pending jobs exceed `QUEUE_MONITOR_MAX`
+- `QueueBusy` events trigger rate-limited logging and optional administrator email alerts (`QUEUE_BUSY_ALERT_TO`, `QUEUE_BUSY_ALERT_THROTTLE_MINUTES`) when pending jobs exceed `QUEUE_MONITOR_MAX`
 
 ---
 

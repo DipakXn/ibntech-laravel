@@ -34,6 +34,8 @@ Preview links expire after `preview_ttl_hours` in `config/cms.php` (72 hours unl
 |---|---|
 | `QUEUE_CONNECTION` | `database` unless you move it to Redis |
 | `QUEUE_MONITOR_MAX` | Backlog size that raises the queue-busy warning. Default 100. |
+| `QUEUE_BUSY_ALERT_TO` | Optional comma-separated email addresses for queue-busy alerts. When empty, active administrator accounts are used. |
+| `QUEUE_BUSY_ALERT_THROTTLE_MINUTES` | Minimum minutes between alert emails for the same connection and queue. Default 30. |
 | `CACHE_STORE` | `database` by default. Redis is supported. |
 | `SESSION_DRIVER` | `database` |
 | `SESSION_LIFETIME` | Minutes before a panel session expires. Default 120. |

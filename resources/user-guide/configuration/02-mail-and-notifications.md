@@ -6,7 +6,7 @@ sort: 20
 keywords: smtp, email, notification, queue, form_notification_to
 ---
 
-Form mail is queued. A saved submission does not mean the email already left the server. The queue worker has to run, and SMTP has to accept the message.
+Form mail is queued in two steps. Saving a submission dispatches a `SendLeadSubmissionNotification` job; when that job runs, it queues the actual `LeadReceivedMail` message for delivery. Neither step means the email has already left the server. The queue worker must process both jobs, and SMTP must accept the message.
 
 ## Who receives the email
 
@@ -35,7 +35,7 @@ SMTP Settings, the test screen, and email logs are administrator-only.
 ## When mail fails
 
 1. Confirm the submission row exists under **Sales → Submissions**.
-2. Open **Queue monitor**. A failed `SendLeadSubmissionNotification` job can be retried from that screen.
+2. Open **Queue monitor**. Retry or delete failed jobs from that screen. Look for either `SendLeadSubmissionNotification` or the queued `LeadReceivedMail` step.
 3. Open **Application logs** and search for the mail exception.
 4. Re-test SMTP after correcting the host, port, or password.
 

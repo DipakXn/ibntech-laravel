@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Listeners\NotifyOnQueueBusy;
 use App\Listeners\QueueMaintenanceBypassCookieForAdministrator;
 use App\Mail\OutgoingMailLogTracker;
 use App\Models\Article;
@@ -162,14 +163,7 @@ class AppServiceProvider extends ServiceProvider
             ]);
         });
 
-        Event::listen(QueueBusy::class, function (QueueBusy $event): void {
-            Log::warning('Database queue backlog threshold exceeded.', [
-                'connection' => $event->connection,
-                'queue' => $event->queue,
-                'size' => $event->size,
-                'threshold' => (int) env('QUEUE_MONITOR_MAX', 100),
-            ]);
-        });
+        Event::listen(QueueBusy::class, NotifyOnQueueBusy::class);
     }
 
     private function registerContentSlugRedirectObservers(): void

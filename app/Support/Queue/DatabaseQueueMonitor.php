@@ -166,6 +166,60 @@ class DatabaseQueueMonitor
         }
     }
 
+    public function forgetFailedJob(string $uuid): void
+    {
+        $uuid = $this->assertFailedJobUuid($uuid);
+
+        if (! $this->hasFailedJob($uuid)) {
+            throw new RuntimeException('The failed job could not be found.');
+        }
+
+        Artisan::call('queue:forget', ['id' => $uuid]);
+
+        if ($this->hasFailedJob($uuid)) {
+            throw new RuntimeException('The failed job could not be deleted.');
+        }
+    }
+
+    public function flushFailedJobs(?int $hours = null): void
+    {
+        if (! Schema::hasTable('failed_jobs')) {
+            throw new RuntimeException('The failed jobs table is not available.');
+        }
+
+        $parameters = [];
+
+        if ($hours !== null) {
+            if ($hours < 1) {
+                throw new InvalidArgumentException('Hours must be at least 1.');
+            }
+
+            $parameters['--hours'] = $hours;
+        }
+
+        Artisan::call('queue:flush', $parameters);
+    }
+
+    public function clearQueue(?string $queue = null): void
+    {
+        if (! Schema::hasTable('jobs')) {
+            throw new RuntimeException('The jobs table is not available.');
+        }
+
+        $queueName = $this->assertQueueName($queue ?? $this->monitorQueue());
+
+        Artisan::call('queue:clear', [
+            'connection' => $this->connection(),
+            '--queue' => $queueName,
+            '--force' => true,
+        ]);
+    }
+
+    public function restartWorkers(): void
+    {
+        Artisan::call('queue:restart');
+    }
+
     /**
      * @return Collection<int, array<string, mixed>>
      */
@@ -269,5 +323,20 @@ class DatabaseQueueMonitor
         }
 
         return $uuid;
+    }
+
+    private function assertQueueName(string $queue): string
+    {
+        $queue = trim($queue);
+
+        if ($queue === '' || strlen($queue) > 255) {
+            throw new InvalidArgumentException('Invalid queue name.');
+        }
+
+        if (! preg_match('/^[A-Za-z0-9_.-]+$/', $queue)) {
+            throw new InvalidArgumentException('Invalid queue name.');
+        }
+
+        return $queue;
     }
 }

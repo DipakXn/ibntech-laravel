@@ -42,6 +42,6 @@ class SendLeadSubmissionNotification implements ShouldQueue
 
         Mail::mailer((string) config('mail.default'))
             ->to($recipient)
-            ->sendNow(new LeadReceivedMail($submission));
+            ->queue(new LeadReceivedMail($submission));
     }
 }

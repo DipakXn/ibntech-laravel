@@ -94,6 +94,49 @@ class DatabaseQueueMonitorTest extends TestCase
         $this->assertSame(1, DB::table('jobs')->where('queue', 'media')->count());
     }
 
+    public function test_forget_removes_a_single_failed_job_by_uuid(): void
+    {
+        $forgetUuid = (string) Str::uuid();
+        $keepUuid = (string) Str::uuid();
+
+        $this->insertFailedJob($forgetUuid, queue: 'default');
+        $this->insertFailedJob($keepUuid, queue: 'media');
+
+        $this->monitor()->forgetFailedJob($forgetUuid);
+
+        $this->assertFalse(DB::table('failed_jobs')->where('uuid', $forgetUuid)->exists());
+        $this->assertTrue(DB::table('failed_jobs')->where('uuid', $keepUuid)->exists());
+    }
+
+    public function test_flush_removes_all_failed_jobs(): void
+    {
+        $this->insertFailedJob((string) Str::uuid(), queue: 'default');
+        $this->insertFailedJob((string) Str::uuid(), queue: 'media');
+
+        $this->monitor()->flushFailedJobs();
+
+        $this->assertSame(0, DB::table('failed_jobs')->count());
+    }
+
+    public function test_clear_queue_removes_jobs_only_from_the_named_queue(): void
+    {
+        $this->insertJob('default');
+        $this->insertJob('default');
+        $this->insertJob('media');
+
+        $this->monitor()->clearQueue('default');
+
+        $this->assertSame(0, DB::table('jobs')->where('queue', 'default')->count());
+        $this->assertSame(1, DB::table('jobs')->where('queue', 'media')->count());
+    }
+
+    public function test_restart_workers_sets_the_restart_cache_key(): void
+    {
+        $this->monitor()->restartWorkers();
+
+        $this->assertNotNull(cache()->get('illuminate:queue:restart'));
+    }
+
     private function monitor(int $threshold = 100): DatabaseQueueMonitor
     {
         return new DatabaseQueueMonitor(

@@ -83,6 +83,7 @@
                                     <th class="px-4 py-3">Delayed</th>
                                     <th class="px-4 py-3">Reserved</th>
                                     <th class="px-4 py-3">Oldest pending</th>
+                                    <th class="px-4 py-3">Actions</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -102,6 +103,19 @@
                                         <td class="px-4 py-3">{{ number_format($queue['delayed_jobs']) }}</td>
                                         <td class="px-4 py-3">{{ number_format($queue['reserved_jobs']) }}</td>
                                         <td class="px-4 py-3">{{ $queue['oldest_job'] ?? 'N/A' }}</td>
+                                        <td class="px-4 py-3">
+                                            @if ($queue['total_jobs'] > 0)
+                                                <button
+                                                    type="button"
+                                                    class="ibn-queue-monitor__text-action ibn-queue-monitor__text-action--danger"
+                                                    wire:click="mountAction('clearQueue', { queue: {{ \Illuminate\Support\Js::from($queue['name']) }} })"
+                                                >
+                                                    Clear queue
+                                                </button>
+                                            @else
+                                                <span class="ibn-queue-monitor__muted">—</span>
+                                            @endif
+                                        </td>
                                     </tr>
                                 @endforeach
                             </tbody>
@@ -140,7 +154,7 @@
                     <article class="ibn-metric-card {{ $health === 'busy' ? 'ibn-metric-card--warning' : '' }}">
                         <span>Busy threshold</span>
                         <strong>{{ number_format($threshold) }}</strong>
-                        <p>A warning is logged when the monitored queue’s total jobs reach this count.</p>
+                        <p>When the monitored queue reaches this count, the scheduler fires a busy event. Administrators can receive a rate-limited email alert.</p>
                     </article>
                 </div>
             </section>
@@ -152,6 +166,16 @@
                     <p class="ibn-widget-card__eyebrow">Failures</p>
                     <h3>Recent failed jobs</h3>
                 </div>
+
+                @if ($failed_jobs_table_exists && $failed_jobs_count > 0)
+                    <button
+                        type="button"
+                        class="ibn-queue-monitor__text-action ibn-queue-monitor__text-action--danger"
+                        wire:click="mountAction('flushFailedJobs')"
+                    >
+                        Flush failed jobs
+                    </button>
+                @endif
             </div>
 
             <div class="mt-4 overflow-x-auto">
@@ -199,6 +223,13 @@
                                             wire:click="mountAction('retryFailedJob', { uuid: {{ \Illuminate\Support\Js::from($job['uuid']) }} })"
                                         >
                                             Retry
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="ibn-queue-monitor__text-action ibn-queue-monitor__text-action--danger"
+                                            wire:click="mountAction('forgetFailedJob', { uuid: {{ \Illuminate\Support\Js::from($job['uuid']) }} })"
+                                        >
+                                            Delete
                                         </button>
                                     </td>
                                 </tr>

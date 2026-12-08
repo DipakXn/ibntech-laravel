@@ -2148,6 +2148,11 @@ body.fi-body.ibn-login-screen,
     text-decoration: underline;
 }
 
+.ibn-queue-monitor__text-action--danger {
+    color: var(--danger-600, #dc2626);
+    margin-inline-start: 0.65rem;
+}
+
 .ibn-queue-monitor__exception {
     margin-top: 0.5rem;
     padding: 0.65rem 0.75rem;

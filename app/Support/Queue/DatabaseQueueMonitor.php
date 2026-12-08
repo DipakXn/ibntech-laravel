@@ -220,6 +220,53 @@ class DatabaseQueueMonitor
         Artisan::call('queue:restart');
     }
 
+    public function retryAllFailedJobs(): int
+    {
+        if (! Schema::hasTable('failed_jobs')) {
+            throw new RuntimeException('The failed jobs table is not available.');
+        }
+
+        $count = (int) DB::table('failed_jobs')->count();
+
+        if ($count === 0) {
+            return 0;
+        }
+
+        Artisan::call('queue:retry', ['id' => ['all']]);
+
+        return $count;
+    }
+
+    public function clearAllPendingJobs(): int
+    {
+        if (! Schema::hasTable('jobs')) {
+            throw new RuntimeException('The jobs table is not available.');
+        }
+
+        $queueNames = DB::table('jobs')
+            ->distinct()
+            ->pluck('queue')
+            ->map(fn (mixed $name): string => trim((string) $name))
+            ->filter(fn (string $name): bool => $name !== '')
+            ->unique()
+            ->values();
+
+        $cleared = 0;
+
+        foreach ($queueNames as $name) {
+            $queued = (int) DB::table('jobs')->where('queue', $name)->count();
+
+            if ($queued === 0) {
+                continue;
+            }
+
+            $this->clearQueue($name);
+            $cleared += $queued;
+        }
+
+        return $cleared;
+    }
+
     /**
      * @return Collection<int, array<string, mixed>>
      */

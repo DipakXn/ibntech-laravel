@@ -137,6 +137,30 @@ class DatabaseQueueMonitorTest extends TestCase
         $this->assertNotNull(cache()->get('illuminate:queue:restart'));
     }
 
+    public function test_retry_all_failed_requeues_every_failed_job(): void
+    {
+        $this->insertFailedJob((string) Str::uuid(), queue: 'default');
+        $this->insertFailedJob((string) Str::uuid(), queue: 'media');
+
+        $retried = $this->monitor()->retryAllFailedJobs();
+
+        $this->assertSame(2, $retried);
+        $this->assertSame(0, DB::table('failed_jobs')->count());
+        $this->assertSame(2, DB::table('jobs')->count());
+    }
+
+    public function test_clear_all_pending_jobs_removes_jobs_from_every_queue(): void
+    {
+        $this->insertJob('default');
+        $this->insertJob('media');
+        $this->insertJob('custom');
+
+        $cleared = $this->monitor()->clearAllPendingJobs();
+
+        $this->assertSame(3, $cleared);
+        $this->assertSame(0, DB::table('jobs')->count());
+    }
+
     private function monitor(int $threshold = 100): DatabaseQueueMonitor
     {
         return new DatabaseQueueMonitor(

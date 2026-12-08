@@ -167,15 +167,6 @@
                     <h3>Recent failed jobs</h3>
                 </div>
 
-                @if ($failed_jobs_table_exists && $failed_jobs_count > 0)
-                    <button
-                        type="button"
-                        class="ibn-queue-monitor__text-action ibn-queue-monitor__text-action--danger"
-                        wire:click="mountAction('flushFailedJobs')"
-                    >
-                        Flush failed jobs
-                    </button>
-                @endif
             </div>
 
             <div class="mt-4 overflow-x-auto">

@@ -50,45 +50,113 @@ class QueueMonitor extends Page
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('restartQueueWorkers')
-                ->label('Restart queue workers')
-                ->icon(Heroicon::OutlinedArrowPathRoundedSquare)
-                ->color('warning')
-                ->requiresConfirmation()
-                ->modalHeading('Restart queue workers?')
-                ->modalDescription('This sets Laravel’s queue restart signal. Long-running workers finish their current job, then exit so cron or a process supervisor can start them again with fresh code. Pending jobs, failed jobs, and CMS data stay in place. This does not start or stop workers on the server by itself.')
-                ->modalSubmitActionLabel('Signal restart')
-                ->action(function (): void {
-                    try {
-                        $this->monitor()->restartWorkers();
-                        $this->markUpdated();
+            $this->refreshAction(),
+            $this->restartQueueWorkersAction(),
+            $this->retryAllFailedJobsAction(),
+            $this->flushFailedJobsAction(),
+            $this->clearPendingJobsAction(),
+        ];
+    }
 
-                        Notification::make()
-                            ->success()
-                            ->title('Queue restart signaled')
-                            ->body('Workers will restart after they finish their current job.')
-                            ->send();
-                    } catch (Throwable $exception) {
-                        Log::error('Failed to signal a queue restart from the Queue Monitor.', [
-                            'exception' => $exception,
-                        ]);
+    protected function refreshAction(): Action
+    {
+        return Action::make('refresh')
+            ->label('Refresh')
+            ->icon(Heroicon::OutlinedArrowPath)
+            ->color('primary')
+            ->action(function (): void {
+                $this->expandedFailedJobUuid = null;
+                $this->markUpdated();
+            });
+    }
 
-                        Notification::make()
-                            ->danger()
-                            ->title('Could not signal restart')
-                            ->body('Queue workers could not be signaled to restart. Please try again or check the application logs.')
-                            ->send();
-                    }
-                }),
-            Action::make('refresh')
-                ->label('Refresh')
-                ->icon(Heroicon::OutlinedArrowPath)
-                ->color('gray')
-                ->action(function (): void {
+    protected function restartQueueWorkersAction(): Action
+    {
+        return Action::make('restartQueueWorkers')
+            ->label('Restart workers')
+            ->icon(Heroicon::OutlinedArrowPathRoundedSquare)
+            ->color('warning')
+            ->requiresConfirmation()
+            ->modalHeading('Restart queue workers?')
+            ->modalDescription('This sets Laravel’s queue restart signal. Long-running workers finish their current job, then exit so cron or a process supervisor can start them again with fresh code. Pending jobs, failed jobs, and CMS data stay in place. This does not start or stop workers on the server by itself.')
+            ->modalSubmitActionLabel('Signal restart')
+            ->action(function (): void {
+                try {
+                    $this->monitor()->restartWorkers();
+                    $this->markUpdated();
+
+                    Notification::make()
+                        ->success()
+                        ->title('Queue restart signaled')
+                        ->body('Workers will restart after they finish their current job.')
+                        ->send();
+                } catch (Throwable $exception) {
+                    Log::error('Failed to signal a queue restart from the Queue Monitor.', [
+                        'exception' => $exception,
+                    ]);
+
+                    Notification::make()
+                        ->danger()
+                        ->title('Could not signal restart')
+                        ->body('Queue workers could not be signaled to restart. Please try again or check the application logs.')
+                        ->send();
+                }
+            });
+    }
+
+    protected function retryAllFailedJobsAction(): Action
+    {
+        return Action::make('retryAllFailedJobs')
+            ->label('Retry all failed')
+            ->icon(Heroicon::OutlinedArrowUturnLeft)
+            ->color('primary')
+            ->requiresConfirmation()
+            ->modalHeading('Retry all failed jobs?')
+            ->modalDescription(function (): string {
+                $count = (int) $this->monitor()->snapshot()['failed_jobs_count'];
+
+                if ($count === 0) {
+                    return 'There are no failed jobs to retry.';
+                }
+
+                return 'Every failed job will be pushed back onto its original queue and removed from the failed jobs table'
+                    .' ('.number_format($count).' recorded now).'
+                    .' Queued jobs, sessions, cache, and CMS content are not changed.';
+            })
+            ->modalSubmitActionLabel('Retry all failed')
+            ->disabled(fn (): bool => (int) $this->monitor()->snapshot()['failed_jobs_count'] === 0)
+            ->action(function (): void {
+                try {
+                    $retried = $this->monitor()->retryAllFailedJobs();
                     $this->expandedFailedJobUuid = null;
                     $this->markUpdated();
-                }),
-        ];
+
+                    if ($retried === 0) {
+                        Notification::make()
+                            ->info()
+                            ->title('No failed jobs to retry')
+                            ->send();
+
+                        return;
+                    }
+
+                    Notification::make()
+                        ->success()
+                        ->title('Failed jobs re-queued')
+                        ->body(number_format($retried).' failed job(s) were pushed back onto their queues.')
+                        ->send();
+                } catch (Throwable $exception) {
+                    Log::error('Failed to retry all failed queue jobs from the Queue Monitor.', [
+                        'exception' => $exception,
+                    ]);
+
+                    Notification::make()
+                        ->danger()
+                        ->title('Could not retry failed jobs')
+                        ->body('Failed jobs could not be retried. Please try again or check the application logs.')
+                        ->send();
+                }
+            });
     }
 
     public function retryFailedJobAction(): Action
@@ -195,6 +263,7 @@ class QueueMonitor extends Page
                     .'. Queued jobs, sessions, cache, and CMS content are not changed.';
             })
             ->modalSubmitActionLabel('Flush failed jobs')
+            ->disabled(fn (): bool => (int) $this->monitor()->snapshot()['failed_jobs_count'] === 0)
             ->action(function (): void {
                 try {
                     $this->monitor()->flushFailedJobs();
@@ -215,6 +284,66 @@ class QueueMonitor extends Page
                         ->danger()
                         ->title('Could not flush failed jobs')
                         ->body('Failed jobs could not be flushed. Please try again or check the application logs.')
+                        ->send();
+                }
+            });
+    }
+
+    protected function clearPendingJobsAction(): Action
+    {
+        return Action::make('clearPendingJobs')
+            ->label('Clear pending jobs')
+            ->icon(Heroicon::OutlinedXCircle)
+            ->color('danger')
+            ->requiresConfirmation()
+            ->modalHeading('Clear all pending queue jobs?')
+            ->modalDescription(function (): string {
+                $snapshot = $this->monitor()->snapshot();
+                $total = (int) $snapshot['total_queued_jobs'];
+
+                if ($total === 0) {
+                    return 'There are no pending, delayed, or reserved jobs in the database queue table.';
+                }
+
+                $queueNames = $snapshot['queues']
+                    ->filter(fn (array $queue): bool => (int) ($queue['total_jobs'] ?? 0) > 0)
+                    ->pluck('name')
+                    ->implode(', ');
+
+                return 'This permanently deletes '.number_format($total).' queued job(s)'
+                    .($queueNames !== '' ? ' on: '.$queueNames.'.' : '.')
+                    .' Failed jobs, uploaded media files, and CMS content are not changed. This cannot be undone.';
+            })
+            ->modalSubmitActionLabel('Clear pending jobs')
+            ->disabled(fn (): bool => (int) $this->monitor()->snapshot()['total_queued_jobs'] === 0)
+            ->action(function (): void {
+                try {
+                    $cleared = $this->monitor()->clearAllPendingJobs();
+                    $this->markUpdated();
+
+                    if ($cleared === 0) {
+                        Notification::make()
+                            ->info()
+                            ->title('No pending jobs to clear')
+                            ->send();
+
+                        return;
+                    }
+
+                    Notification::make()
+                        ->success()
+                        ->title('Pending jobs cleared')
+                        ->body(number_format($cleared).' queued job(s) were removed from all queues.')
+                        ->send();
+                } catch (Throwable $exception) {
+                    Log::error('Failed to clear pending queue jobs from the Queue Monitor.', [
+                        'exception' => $exception,
+                    ]);
+
+                    Notification::make()
+                        ->danger()
+                        ->title('Could not clear pending jobs')
+                        ->body('Pending jobs could not be cleared. Please try again or check the application logs.')
                         ->send();
                 }
             });

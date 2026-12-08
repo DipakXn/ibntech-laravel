@@ -2053,6 +2053,12 @@ body.fi-body.ibn-login-screen,
     }
 }
 
+.fi-page:has(.ibn-queue-monitor) .fi-header-actions-ctn > .fi-ac {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem;
+}
+
 .ibn-queue-monitor {
     display: grid;
     gap: 1.25rem;

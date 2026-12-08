@@ -14,13 +14,13 @@ Open **Administration → Queue monitor**.
 
 The page shows the database queue backlog, reserved jobs, failed jobs, and the monitoring threshold from `QUEUE_MONITOR_MAX`.
 
-1. Choose **Refresh** to reload the counts.
-2. Use **Restart queue workers** to signal long-running workers to exit after their current job (for example after a deploy). This does not start or stop processes on the server by itself.
-3. Expand a failed job to read its exception.
-4. **Retry** pushes that one job back onto its original queue and removes that failed-job row.
-5. **Delete** removes one failed-job record without re-queuing it.
-6. **Flush failed jobs** deletes every row in the failed jobs table.
-7. **Clear queue** on a backlog row permanently removes pending, delayed, and reserved jobs on that queue name only.
+1. **Refresh** reloads the counts.
+2. **Restart workers** signals long-running workers to exit after their current job (for example after a deploy). This does not start or stop processes on the server by itself.
+3. **Retry all failed** re-queues every row in the failed jobs table.
+4. **Flush failed jobs** deletes every failed-job record without re-queuing.
+5. **Clear pending jobs** removes all pending, delayed, and reserved rows from every queue lane in the database `jobs` table.
+6. Expand a failed job to read its exception. **Retry** or **Delete** affects one failed job only.
+7. **Clear queue** on a backlog row clears that queue name only (same effect as **Clear pending jobs**, but scoped).
 
 Each destructive action asks for confirmation. Other jobs, sessions, cache, and CMS records stay as they are unless you clear a specific queue.
 

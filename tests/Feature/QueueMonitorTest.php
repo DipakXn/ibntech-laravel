@@ -113,12 +113,13 @@ class QueueMonitorTest extends TestCase
             ->assertSee('App\\Jobs\\SendLeadSubmissionNotification')
             ->assertSee('RuntimeException: preview line')
             ->assertDontSee('STACK-TRACE-SECRET')
-            ->assertDontSee('Retry all')
             ->assertDontSee('Purge')
-            ->assertSee('Restart queue workers')
+            ->assertSee('Restart workers')
+            ->assertSee('Retry all failed')
+            ->assertSee('Flush failed jobs')
+            ->assertSee('Clear pending jobs')
             ->assertSee('Clear queue')
-            ->assertSee('Delete')
-            ->assertSee('Flush failed jobs');
+            ->assertSee('Delete');
     }
 
     public function test_health_is_busy_when_the_monitored_queue_reaches_the_threshold(): void
@@ -248,8 +249,7 @@ class QueueMonitorTest extends TestCase
 
         Livewire::test(QueueMonitor::class)
             ->call('mountAction', 'retryFailedJob', ['uuid' => $retryUuid])
-            ->call('callMountedAction')
-            ->assertDontSee('Retry all');
+            ->call('callMountedAction');
 
         $this->assertFalse(DB::table('failed_jobs')->where('uuid', $retryUuid)->exists());
         $this->assertTrue(DB::table('failed_jobs')->where('uuid', $keepUuid)->exists());
@@ -361,6 +361,42 @@ class QueueMonitorTest extends TestCase
             ->callAction('restartQueueWorkers');
 
         $this->assertNotNull(cache()->get('illuminate:queue:restart'));
+    }
+
+    public function test_retry_all_failed_requeues_every_failed_job(): void
+    {
+        $admin = User::factory()->create([
+            'role' => User::ROLE_ADMINISTRATOR,
+        ]);
+
+        $this->insertFailedJob((string) Str::uuid(), queue: 'default');
+        $this->insertFailedJob((string) Str::uuid(), queue: 'media');
+
+        $this->actingAs($admin);
+
+        Livewire::test(QueueMonitor::class)
+            ->callAction('retryAllFailedJobs');
+
+        $this->assertSame(0, DB::table('failed_jobs')->count());
+        $this->assertSame(2, DB::table('jobs')->count());
+    }
+
+    public function test_clear_pending_jobs_empties_every_queue_lane(): void
+    {
+        $admin = User::factory()->create([
+            'role' => User::ROLE_ADMINISTRATOR,
+        ]);
+
+        $this->insertJob('default');
+        $this->insertJob('media');
+        $this->insertJob('media');
+
+        $this->actingAs($admin);
+
+        Livewire::test(QueueMonitor::class)
+            ->callAction('clearPendingJobs');
+
+        $this->assertSame(0, DB::table('jobs')->count());
     }
 
     /**

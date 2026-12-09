@@ -22,12 +22,8 @@ body.has-admin-toolbar .cms-preview-banner {
     top: 0;
     inset-inline: 0;
     z-index: 70;
-    display: flex;
-    align-items: center;
-    width: min(var(--site-shell), calc(100% - 2rem));
+    width: 100%;
     height: var(--admin-toolbar-height);
-    margin-inline: auto;
-    padding-inline: 0;
     background: #1d2327;
     color: #f0f0f1;
     font-family: "Segoe UI", sans-serif;
@@ -35,8 +31,16 @@ body.has-admin-toolbar .cms-preview-banner {
     line-height: 1;
 }
 
+.admin-toolbar__inner {
+    display: flex;
+    align-items: center;
+    width: min(var(--site-shell), calc(100% - 2rem));
+    height: 100%;
+    margin-inline: auto;
+}
+
 @media (max-width: 720px) {
-    .admin-toolbar {
+    .admin-toolbar__inner {
         width: min(var(--site-shell), calc(100% - 1.25rem));
     }
 }

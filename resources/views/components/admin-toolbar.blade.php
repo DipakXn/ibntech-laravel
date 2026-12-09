@@ -1,6 +1,7 @@
 @props(['toolbar'])
 
 <nav id="admin-toolbar" class="admin-toolbar" aria-label="Admin toolbar" data-admin-toolbar>
+    <div class="admin-toolbar__inner">
     <a class="admin-toolbar__mark" href="{{ $toolbar['siteUrl'] }}">IBN</a>
 
     <div class="admin-toolbar__primary">
@@ -105,5 +106,6 @@
                 </form>
             </div>
         </div>
+    </div>
     </div>
 </nav>

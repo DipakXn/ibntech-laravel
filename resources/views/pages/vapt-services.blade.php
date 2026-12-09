@@ -27,7 +27,7 @@
         [
             'icon' => 'fa-network-wired',
             'title' => 'Network Penetration Testing',
-            'text' => 'Internal and External Network Penetration Testing simulates real-world attacks to uncover and remediate vulnerabilities in your public-facing infrastructure.',
+            'text' => 'Our network penetration testing services cover Internal and External Network Penetration Testing, which simulates real-world attacks to uncover and remediate vulnerabilities in your public-facing and internal infrastructure.',
             'points' => ['ACLs, routing, and authentication flaws', 'Privilege escalation and lateral movement risks', 'Insecure or deprecated protocols', 'Firewall and router misconfigurations', 'Overprivileged accounts and default credentials'],
         ],
         [
@@ -73,7 +73,7 @@
         ['icon' => 'pc-check-icon.webp', 'title' => 'Automated Scanning', 'text' => 'Tools like Nessus, Burp, Nmap'],
         ['icon' => 'pc-cog-icon.webp', 'title' => 'Manual Penetration Testing', 'text' => 'Exploits validated by analysts'],
         ['icon' => 'light-blub-icon.webp', 'title' => 'Risk Reporting & Prioritization', 'text' => 'CVSS-based ranking, executive overview, compliance mapping'],
-        ['icon' => 'doc-data-icon.webp', 'title' => 'Remediation Support & Retesting', 'text' => 'Fix validation, on-demand retests, consultative support'],
+        ['icon' => 'doc-data-icon.webp', 'title' => 'Remediation Support & Retesting', 'text' => 'Fix validation, on-demand retests, consultative support from a dedicated VAPT consultant'],
         ['icon' => 'pc-cog-icon.webp', 'title' => 'Continuous PTaaS Option', 'text' => 'Recurring scans, dashboards, SOC integration, live issue tracking, monthly review, subscription savings.'],
     ];
 
@@ -84,7 +84,7 @@
         ['icon' => 'fa-gauge-high', 'title' => 'PTaaS-Enabled Testing', 'text' => 'Real-time dashboards, issue tracking, remediation workflows, retesting, and SLA-based support.'],
         ['icon' => 'fa-route', 'title' => 'End-to-End Engagements', 'text' => 'From asset discovery and risk identification to remediation planning and validation.'],
         ['icon' => 'fa-sliders', 'title' => 'Flexible Service Models', 'text' => 'One-time assessments, retainer engagements, customized SLAs, and on-demand testing options.'],
-        ['icon' => 'fa-building', 'title' => 'SMB & Enterprise Ready', 'text' => 'Cost-effective solutions customized to growing businesses and mid-market organizations preparing for third-party audits.'],
+        ['icon' => 'fa-building', 'title' => 'SMB & Enterprise Ready', 'text' => 'Cost-effective solutions customized to growing businesses and mid-market organizations preparing for third-party audits or comparing VAPT vendors.'],
         ['icon' => 'fa-trophy', 'title' => 'Proven Track Record', 'text' => '1,000+ VAPT engagements delivered across 50+ industries in India and globally.'],
         ['icon' => 'fa-brain', 'title' => 'Threat Intelligence-Driven Testing', 'text' => 'Updated with the latest CVEs, zero-day vulnerabilities, exploit techniques, and attacker TTPs.'],
         ['icon' => 'fa-lock', 'title' => 'ISO 27001:2022 Certified Organization', 'text' => 'Committed to maintaining the highest standards of information security and data protection.'],
@@ -92,8 +92,8 @@
 
     $benefits = [
         ['title' => 'Rapid Risk Visibility', 'text' => 'Critical vulnerabilities identified within days'],
-        ['title' => 'Compliance-Ready Deliverables', 'text' => 'Audit-ready for HIPAA, ISO 27001, SOC 2, GDPR, CERT‑IN'],
-        ['title' => 'High Risk Remediation', 'text' => 'Achieve up to 85‑95% risk reduction postfix.'],
+        ['title' => 'Compliance-Ready Deliverables', 'text' => 'Audit-ready VAPT report for HIPAA, ISO 27001, SOC 2, GDPR, CERT‑IN '],
+        ['title' => 'High Risk Remediation', 'text' => 'Achieve up to 85‑95% risk reduction post-fix.'],
         ['title' => 'Scalable Pricing', 'text' => 'Enterprise-grade testing without the high cost'],
         ['title' => 'Long-Term Security Strategy', 'text' => 'PTaaS builds long-term resilience and maturity'],
     ];
@@ -132,7 +132,7 @@
         ['icon' => 'fa-sitemap', 'title' => 'Compliance Mapping', 'text' => 'Findings mapped to ISO 27001, SOC 2, PCI DSS, HIPAA, and CERT-IN requirements.'],
         ['icon' => 'fa-wrench', 'title' => 'Remediation Recommendations', 'text' => 'Actionable guidance to address vulnerabilities and strengthen cybersecurity.'],
         ['icon' => 'fa-rotate', 'title' => 'Retesting & Validation Report', 'text' => 'Verification that identified vulnerabilities have been successfully remediated.'],
-        ['icon' => 'fa-stamp', 'title' => 'Attestation & Closure Letter', 'text' => 'Audit-ready documentation for compliance, regulatory, and customer requirements.'],
+        ['icon' => 'fa-stamp', 'title' => 'Attestation & Closure Letter', 'text' => 'Audit-ready documentation, including a VAPT certificate, for compliance, regulatory, and customer requirements.'],
     ];
 
     $industries = [
@@ -174,7 +174,7 @@
         ['q' => 'Can IBN Technologies VAPT help protect against cyberattacks?', 'a' => 'Yes. IBN Technologies VAPT services identify and fix security vulnerabilities before attackers can exploit them, helping reduce the risk of cyberattacks, data breaches, and business disruptions.'],
         ['q' => 'How is VAPT conducted using IBN Technologies?', 'a' => 'IBN Technologies conducts VAPT using automated scanning methods combined with testing processes to find weaknesses and mimic possible attacks.'],
         ['q' => 'How does IBN Technologies prioritize the vulnerabilities discovered during VAPT?', 'a' => 'IBN Technologies prioritizes the most threatening vulnerabilities found using VAPT to mitigate serious risks first.'],
-        ['q' => 'How do I get started with IBN Technologies VAPT services?', 'a' => 'You can request a consultation with IBN Technologies experts who will customize a VAPT solution for your business after assessing your specific needs.'],
+        ['q' => 'How do I get started with IBN Technologies VAPT services?', 'a' => 'You can request a consultation with IBN Technologies experts, including a VAPT consultant, who will customize a VAPT solution for your business after assessing your specific needs.'],
         ['q' => 'Does IBN Technologies provide VAPT services outside India?', 'a' => 'Yes. We deliver remote and on-site VAPT services for organizations across the USA, UK, UAE, Australia, Singapore, and other global regions.'],
         ['q' => 'What frameworks and standards does IBN Technologies follow for VAPT?', 'a' => 'Our assessments align with OWASP, PTES, NIST, OSSTMM, CERT-In guidelines, ISO 27001, PCI DSS, SOC 2, and other industry standards.'],
         ['q' => 'How much Does VAPT cost in India?', 'a' => 'Every environment is different, so VAPT costs depend on the size, complexity, and scope of your assessment. We provide transparent, customized pricing with no hidden fees, ensuring you get the right level of security testing for your business and budget.'],
@@ -291,8 +291,8 @@
             <div class="site-shell">
                 <div class="vapt-what-card">
                     <div class="vapt-what-card__copy">
-                        <h2 id="vapt-what-title">What is VAPT? Security Insights for Indian &amp; Global Businesses</h2>
-                       <p>Vulnerability Assessment and Penetration Testing (VAPT) is a structured cybersecurity approach that combines automated vulnerability identification with real-world attack simulation to assess and validate security risks.  </p>
+                        <h2 id="vapt-what-title">What is VAPT Testing? VA vs PT for Compliance &amp; Security</h2>
+                       <p>Vulnerability Assessment and Penetration Testing is a structured cybersecurity approach that combines automated vulnerability identification with real-world attack simulation to assess and validate security risks.  </p>
                        <p>By utilizing comprehensive VAPT audit services, organizations can strengthen their security posture, remediate exploitable weaknesses, and achieve seamless compliance with CERT-In, RBI, SEBI, IRDAI, UIDAI, ISO 27001, SOC 2, PCI DSS, HIPAA, and DPDP Act standards. </p>
                         <div class="vapt-keywords" aria-label="VAPT strengths">
                             <span>Visibility</span>
@@ -313,7 +313,7 @@
                             <div class="vapt-what-card__icon" aria-hidden="true"><i class="fa-solid fa-bullseye"></i></div>
                             <div>
                                 <h3>Penetration Testing (PT)</h3>
-                                <p>Involves exploiting vulnerabilities. To build a strong security posture, pen testing should be integrated with vulnerability assessments and supported by a well-defined incident response plan.</p>
+                                <p>Pen testing in cyber security involves exploiting vulnerabilities. To build a strong security posture, pen testing should be integrated with vulnerability assessments and supported by a well-defined incident response plan.</p>
                             </div>
                         </article>
                     </div>
@@ -412,9 +412,7 @@
             <div class="site-shell">
                 <div class="section-heading">
                     <h2 id="vapt-why-title">Why Choose IBN Technologies for Penetration Testing and VAPT Services?</h2>
-                    <p>
-                    Partner with IBN Technologies, a trusted VAPT service provider powered by CEH and OSCP-certified experts who keep your infrastructure secure. We go beyond basic vulnerability assessment services by conducting deep manual exploitation and delivering robust risk mitigation strategies.  
-                    </p>
+                    <p>When choosing among VAPT companies, partner with IBN Technologies, a trusted VAPT service provider powered by CEH and OSCP-certified experts who keep your infrastructure secure. We go beyond basic vulnerability assessment services by conducting deep manual exploitation and delivering robust risk mitigation strategies.</p>
                 </div>
                 <div class="vapt-why-grid">
                     @foreach ($whyChoose as $item)
@@ -524,7 +522,7 @@
                 </div>
 
                 <div x-show="tab === 'india'" x-cloak>
-                    <p class="article-excerpt" style="margin-bottom: 1.25rem;">Security testing serving organizations across India with remote and on-site VAPT expertise.</p>
+                    <p class="article-excerpt" style="margin-bottom: 1.25rem;">Security testing serving organizations across India with remote and on-site VAPT expertise, making IBN a dependable choice for VAPT in India.</p>
                     <div class="vapt-location-grid">
                         @foreach ($indiaLocations as $location)
                             <article class="vapt-location-card">

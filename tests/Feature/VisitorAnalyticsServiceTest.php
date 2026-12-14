@@ -360,6 +360,76 @@ class VisitorAnalyticsServiceTest extends TestCase
         $this->assertNull($quietDay['conversion_rate']);
     }
 
+    public function test_unattributed_paths_aggregate_in_sql_with_correct_distinct_visitors(): void
+    {
+        $sharedVisitor = (string) Str::uuid();
+        $this->recordView([
+            'visitor_id' => $sharedVisitor,
+            'path' => '/blog/',
+            'content_type' => null,
+            'content_id' => null,
+        ]);
+        $this->recordView([
+            'visitor_id' => $sharedVisitor,
+            'path' => '/blog',
+            'content_type' => null,
+            'content_id' => null,
+        ]);
+
+        $repeatVisitor = (string) Str::uuid();
+        for ($i = 0; $i < 5; $i++) {
+            $this->recordView([
+                'visitor_id' => $repeatVisitor,
+                'path' => '/contact-us',
+                'content_type' => null,
+                'content_id' => null,
+            ]);
+        }
+        $this->recordView([
+            'visitor_id' => (string) Str::uuid(),
+            'path' => '/contact-us',
+            'content_type' => null,
+            'content_id' => null,
+        ]);
+
+        $range = VisitorAnalyticsRange::make(VisitorAnalyticsRange::LAST_30);
+        $rows = collect($this->analytics->contentPerformance($range, null, 'page_views', 'desc')['rows']);
+        $blog = $rows->firstWhere('title', '/blog');
+        $contact = $rows->firstWhere('title', '/contact-us');
+
+        $this->assertNotNull($blog);
+        $this->assertSame(2, $blog['page_views']);
+        $this->assertSame(1, $blog['unique_visitors']);
+        $this->assertSame('Other paths', $blog['content_label']);
+
+        $this->assertNotNull($contact);
+        $this->assertSame(6, $contact['page_views']);
+        $this->assertSame(2, $contact['unique_visitors']);
+    }
+
+    public function test_unattributed_path_last_viewed_uses_max_visited_at(): void
+    {
+        $this->recordView([
+            'path' => '/legacy',
+            'content_type' => null,
+            'content_id' => null,
+            'visited_at' => '2026-10-01 09:00:00',
+        ]);
+        $this->recordView([
+            'path' => '/legacy',
+            'content_type' => null,
+            'content_id' => null,
+            'visited_at' => '2026-10-07 14:00:00',
+        ]);
+
+        $range = VisitorAnalyticsRange::make(VisitorAnalyticsRange::LAST_30);
+        $rows = $this->analytics->contentPerformance($range, null, 'last_viewed', 'desc')['rows'];
+        $legacy = collect($rows)->firstWhere('title', '/legacy');
+
+        $this->assertNotNull($legacy);
+        $this->assertSame('2026-10-07 14:00:00', $legacy['last_viewed']->format('Y-m-d H:i:s'));
+    }
+
     public function test_referrers_countries_and_client_fields_use_stored_values_only(): void
     {
         $visitor = (string) Str::uuid();

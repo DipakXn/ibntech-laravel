@@ -6,7 +6,6 @@ use App\CmsPreview\CmsPreviewType;
 use App\Models\Lead;
 use App\Models\PageView;
 use Carbon\CarbonImmutable;
-use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 
 class VisitorAnalyticsService
@@ -435,45 +434,43 @@ class VisitorAnalyticsService
      */
     private function addPathRows(VisitorAnalyticsRange $range, array $rows): array
     {
-        $views = $this->scoped($range)
+        $pathGroup = $this->unattributedPathGroupExpression();
+
+        $stats = $this->scoped($range)
             ->where(function (Builder $query): void {
                 $query->whereNull('content_type')->orWhereNull('content_id');
             })
-            ->get(['path', 'visitor_id', 'visited_at']);
+            ->selectRaw("{$pathGroup} as grouped_path, COUNT(*) as page_views, COUNT(DISTINCT visitor_id) as unique_visitors, MAX(visited_at) as last_viewed, MIN(path) as path")
+            ->groupByRaw($pathGroup)
+            ->get();
 
-        $grouped = [];
-
-        foreach ($views as $view) {
-            $path = $this->displayPath($view->path) ?? '/';
+        foreach ($stats as $stat) {
+            $path = $this->displayPath($stat->path) ?? '/';
             $key = 'path:'.$path;
-            $grouped[$key] ??= [
-                'path' => $path,
-                'page_views' => 0,
-                'visitors' => [],
-                'last_viewed' => null,
-            ];
-            $grouped[$key]['page_views']++;
-            $grouped[$key]['visitors'][(string) $view->visitor_id] = true;
-            $visited = $view->visited_at;
 
-            if ($visited instanceof CarbonInterface && ($grouped[$key]['last_viewed'] === null || $visited->greaterThan($grouped[$key]['last_viewed']))) {
-                $grouped[$key]['last_viewed'] = CarbonImmutable::instance($visited);
-            }
-        }
-
-        foreach ($grouped as $key => $group) {
             $rows[$key] = $this->blankRow(
                 $key,
                 'path',
                 null,
-                $group['path'],
-                $group['page_views'],
-                count($group['visitors']),
-                $group['last_viewed'],
+                $path,
+                (int) $stat->getAttribute('page_views'),
+                (int) $stat->getAttribute('unique_visitors'),
+                $this->moment($stat->getAttribute('last_viewed')),
             );
         }
 
         return $rows;
+    }
+
+    private function unattributedPathGroupExpression(): string
+    {
+        $driver = PageView::query()->getConnection()->getDriverName();
+
+        return match ($driver) {
+            'sqlite' => "CASE WHEN path IS NULL OR trim(path) = '' THEN '/' ELSE '/' || trim(trim(path), '/') END",
+            'mysql', 'mariadb' => "CASE WHEN path IS NULL OR TRIM(path) = '' THEN '/' ELSE CONCAT('/', TRIM(BOTH '/' FROM TRIM(path))) END",
+            default => "COALESCE(path, '/')",
+        };
     }
 
     /**

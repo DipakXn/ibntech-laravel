@@ -2,9 +2,9 @@
 
 namespace App\Http\Middleware;
 
-use App\Filament\Auth\Login;
 use App\Models\User;
 use App\Services\MaintenanceMode;
+use App\Support\Maintenance\MaintenanceGuestLivewireAccess;
 use App\Support\Maintenance\MaintenanceRouteExclusions;
 use Closure;
 use Filament\Facades\Filament;
@@ -83,7 +83,7 @@ class PreventPublicAccessDuringMaintenance
             return true;
         }
 
-        return $this->isAuthenticationReferer($request);
+        return MaintenanceGuestLivewireAccess::allows($request);
     }
 
     private function isLivewireEndpoint(Request $request): bool
@@ -96,33 +96,5 @@ class PreventPublicAccessDuringMaintenance
         }
 
         return $path === '/livewire' || str_starts_with($path, '/livewire/');
-    }
-
-    private function isAuthenticationReferer(Request $request): bool
-    {
-        $referer = $request->headers->get('referer');
-
-        if (! is_string($referer) || trim($referer) === '') {
-            return false;
-        }
-
-        $path = parse_url($referer, PHP_URL_PATH);
-
-        if (! is_string($path) || $path === '') {
-            return false;
-        }
-
-        $path = $this->normalizedPath($path);
-
-        if ($path === '/'.Login::ROUTE_PATH) {
-            return true;
-        }
-
-        return str_contains($path, '/password-reset');
-    }
-
-    private function normalizedPath(string $path): string
-    {
-        return '/'.trim($path, '/');
     }
 }

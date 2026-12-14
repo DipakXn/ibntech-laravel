@@ -294,25 +294,56 @@ class MaintenanceModeTest extends TestCase
             ->assertDontSee('We\'ll Be Back Soon!', false);
     }
 
-    public function test_guest_livewire_updates_are_blocked_unless_they_come_from_sign_in(): void
+    public function test_guest_livewire_updates_require_auth_components_not_referer(): void
     {
         app(MaintenanceMode::class)->set(true, $this->administrator());
         $this->startSession();
 
-        $this->withHeader('X-CSRF-TOKEN', csrf_token())
-            ->post(EndpointResolver::updatePath(), [])
+        $updatePath = EndpointResolver::updatePath();
+        $livewireHeaders = [
+            'X-Livewire' => 'true',
+            'X-CSRF-TOKEN' => csrf_token(),
+        ];
+        $blockedPayload = ['components' => []];
+
+        $this->withHeaders($livewireHeaders)
+            ->postJson($updatePath, $blockedPayload)
             ->assertServiceUnavailable();
 
-        $this->withHeader('X-CSRF-TOKEN', csrf_token())
+        $this->withHeaders($livewireHeaders)
             ->withHeader('Referer', url('/'.Login::ROUTE_PATH))
-            ->post(EndpointResolver::updatePath(), [])
-            ->assertNotFound();
+            ->postJson($updatePath, $blockedPayload)
+            ->assertServiceUnavailable();
+
+        $loginComponentName = app('livewire.factory')->resolveComponentName(Login::class);
+        $authSnapshot = json_encode([
+            'data' => [],
+            'memo' => [
+                'id' => 'test-login-component',
+                'name' => $loginComponentName,
+            ],
+            'checksum' => 'not-validated-by-maintenance',
+        ], JSON_THROW_ON_ERROR);
+
+        $authLivewireResponse = $this->withHeaders($livewireHeaders)
+            ->postJson($updatePath, [
+                'components' => [
+                    [
+                        'snapshot' => $authSnapshot,
+                        'calls' => [],
+                        'updates' => [],
+                    ],
+                ],
+            ]);
+
+        $this->assertNotSame(503, $authLivewireResponse->getStatusCode());
+        $authLivewireResponse->assertStatus(419);
 
         $admin = $this->administrator();
 
         $this->actingAs($admin)
-            ->withHeader('X-CSRF-TOKEN', csrf_token())
-            ->post(EndpointResolver::updatePath(), [])
+            ->withHeaders($livewireHeaders)
+            ->postJson($updatePath, $blockedPayload)
             ->assertNotFound();
     }
 

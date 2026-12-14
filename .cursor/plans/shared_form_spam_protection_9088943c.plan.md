@@ -40,7 +40,7 @@ isProject: false
 
 **Out of scope (tracked separately)**
 
-- reCAPTCHA **fail-closed in production** — deferred to [CMS review](.cursor/plans/cms_review_report_fb0545d6.plan.md) (`HasReCaptcha` unchanged except any `resetReCaptcha()` calls from fake-success paths).
+- reCAPTCHA **fail-closed in production** — implemented in [reCAPTCHA config handling](.cursor/plans/recaptcha_config_handling_346b1c7b.plan.md) (includes `LandingInquiryForm` `withRecaptcha=false` production misconfiguration and integration with this plan).
 - Changing validation rules, `LeadService` payloads, notification jobs, or thank-you URL behavior beyond sanitization side effects.
 
 ## Current state
@@ -202,4 +202,4 @@ Update [`resources/user-guide/workflows/04-form-submissions.md`](resources/user-
 
 ## Out of scope
 
-- reCAPTCHA fail-closed in production ([CMS review](.cursor/plans/cms_review_report_fb0545d6.plan.md))
+- reCAPTCHA fail-closed in production — see [reCAPTCHA config handling](.cursor/plans/recaptcha_config_handling_346b1c7b.plan.md)

@@ -2,7 +2,7 @@
 
 namespace App\Livewire\Concerns;
 
-use App\Rules\ReCaptcha;
+use App\Support\ReCaptcha\ReCaptchaRuleResolver;
 
 trait HasReCaptcha
 {
@@ -24,13 +24,7 @@ trait HasReCaptcha
             return [];
         }
 
-        if (! config('services.recaptcha.secret_key') || ! config('services.recaptcha.site_key')) {
-            return [];
-        }
-
-        return [
-            'recaptchaToken' => ['required', new ReCaptcha()],
-        ];
+        return app(ReCaptchaRuleResolver::class)->rules();
     }
 
     /**

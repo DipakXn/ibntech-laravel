@@ -52,7 +52,7 @@ Public Livewire forms (contact, lead CTA, downloads, newsletter, construction co
 - **Rate limit** — Up to five successful submissions per minute per visitor IP **per form name** (for example `contact` vs `vapt-pricing-quote` vs `lead`). Landing-page inquiries share one bucket per IP (`landing-inquiry`). When limited, the visitor sees “Too many submissions. Please try again shortly.” on the email field.
 - **Sanitization** — Text fields are trimmed and stripped of HTML tags before validation and storage on non-landing public forms (landing inquiries use the same approach).
 
-**reCAPTCHA** — When both `RECAPTCHA_SITE_KEY` and `RECAPTCHA_SECRET_KEY` are set, forms that include the widget require a valid token. If either key is empty, that check is skipped.
+**reCAPTCHA** — Checks run after honeypot and timing (see above) and during field validation. When both `RECAPTCHA_SITE_KEY` and `RECAPTCHA_SECRET_KEY` are set, forms that require reCAPTCHA must pass Google verification. In non-`production` environments, missing keys skip reCAPTCHA so local development can work. In **`production`**, both keys must be set: misconfigured production fails submissions safely (generic error to visitors; a warning is written to application logs naming missing env vars only). Landing-page forms without the widget still enforce this in production when keys are missing; when keys are configured, the widget remains opt-in per landing page.
 
 ## If a notification never arrives
 

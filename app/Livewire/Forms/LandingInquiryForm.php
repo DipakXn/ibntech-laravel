@@ -9,6 +9,7 @@ use App\Models\LandingPage;
 use App\Repositories\LeadRepository;
 use App\Services\LeadService;
 use App\Support\PathPageUrl;
+use App\Support\ReCaptcha\ReCaptchaRuleResolver;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -122,8 +123,19 @@ class LandingInquiryForm extends Component
             'pageUrl' => ['required', 'url', 'max:2048'],
             'landingPageSlug' => ['required', 'string', 'max:255'],
             'landingPageTitle' => ['required', 'string', 'max:255'],
-            ...($this->withRecaptcha ? $this->getReCaptchaRules() : []),
+            ...($this->shouldApplyReCaptchaValidation() ? $this->getReCaptchaRules() : []),
         ];
+    }
+
+    public function shouldApplyReCaptchaValidation(): bool
+    {
+        return $this->withRecaptcha
+            || app(ReCaptchaRuleResolver::class)->requiresProductionEnforcement();
+    }
+
+    public function showsRecaptchaWidget(): bool
+    {
+        return $this->withRecaptcha && app(ReCaptchaRuleResolver::class)->isConfigured();
     }
 
     protected function messages(): array
@@ -176,7 +188,7 @@ class LandingInquiryForm extends Component
 
         unset($validated['acceptedTerms']);
 
-        if ($this->withRecaptcha) {
+        if ($this->shouldApplyReCaptchaValidation()) {
             unset($validated['recaptchaToken']);
         }
 
@@ -200,7 +212,7 @@ class LandingInquiryForm extends Component
             report($exception);
             $this->submitError = 'Something went wrong while sending your message. Please try again.';
 
-            if ($this->withRecaptcha) {
+            if ($this->shouldApplyReCaptchaValidation()) {
                 $this->resetReCaptcha();
             }
 
@@ -286,7 +298,7 @@ class LandingInquiryForm extends Component
         $this->submitted = true;
         $this->dispatch('form-success-revealed');
 
-        if ($this->withRecaptcha) {
+        if ($this->shouldApplyReCaptchaValidation()) {
             $this->resetReCaptcha();
         }
     }

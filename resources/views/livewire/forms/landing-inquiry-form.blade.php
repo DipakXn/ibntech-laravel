@@ -111,7 +111,7 @@
     </label>
     @error('acceptedTerms') <p class="contact-form__error" role="alert">{{ $message }}</p> @enderror
 
-    @if($withRecaptcha)
+    @if($this->showsRecaptchaWidget())
         <x-forms.recaptcha class="landing-inquiry-form__recaptcha" errorClass="contact-form__error" />
     @endif
 

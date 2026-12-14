@@ -23,7 +23,7 @@ These values live in the server `.env` file. Changing them is a deploy or server
 | `MEDIA_DISK` | `media` for local or server uploads. `s3` switches the media disk to S3. |
 | `MEDIA_ROOT` | Absolute `public_html/uploads` path on cPanel. A project-relative path is not served by Apache there. |
 | `MEDIA_URL` | Public prefix, normally `/uploads`. |
-| `RECAPTCHA_SITE_KEY` / `RECAPTCHA_SECRET_KEY` | Both must be set or form reCAPTCHA is skipped. |
+| `RECAPTCHA_SITE_KEY` / `RECAPTCHA_SECRET_KEY` | Required in **production** (both set, or public form submissions fail closed). In other environments, missing keys skip reCAPTCHA validation. |
 | `TELESCOPE_ENABLED` | Laravel Telescope. Disable it in production unless you intend to keep it. Telescope is limited to administrators. |
 
 Preview links expire after `preview_ttl_hours` in `config/cms.php` (72 hours unless that config value changes).

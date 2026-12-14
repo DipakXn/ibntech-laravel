@@ -16,13 +16,17 @@ use App\Models\Newsletter;
 use App\Models\Page;
 use App\Models\PressRelease;
 use App\Models\SeoMeta;
+use App\Models\Testimonial;
 use App\Models\WebsiteSetting;
 use App\Models\WhitePaper;
 use App\Observers\ContentSlugRedirectObserver;
 use App\Observers\EditorialPublicationObserver;
+use App\Observers\MediaLibraryReferenceMediaObserver;
+use App\Observers\MediaLibraryReferenceModelObserver;
 use App\Observers\PublicContentCacheObserver;
 use App\Observers\SeoMetaObserver;
 use App\Observers\SitemapCacheObserver;
+use App\Support\MediaLibrary\MediaLibraryUsage;
 use App\Routing\UrlGenerator;
 use App\Services\Analytics\PageViewTracker;
 use App\Services\CookieConsent\CookieConsentRepository;
@@ -43,6 +47,7 @@ use App\Support\Health\TlsCertificateProbe;
 use App\Support\Mail\SmtpExceptionSanitizer;
 use App\Support\MediaLibrary\LegacyMediaColumns;
 use App\Support\Users\PasswordPolicy;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
@@ -156,6 +161,7 @@ class AppServiceProvider extends ServiceProvider
         $this->registerSitemapCacheObservers();
         $this->registerPublicContentCacheObservers();
         $this->registerEditorialPublicationObserver();
+        $this->registerMediaLibraryReferenceObservers();
 
         Event::listen(JobFailed::class, function (JobFailed $event): void {
             Log::error('Queue job failed.', [
@@ -182,6 +188,29 @@ class AppServiceProvider extends ServiceProvider
     {
         foreach (EditorialPublication::models() as $model) {
             $model::observe(EditorialPublicationObserver::class);
+        }
+    }
+
+    private function registerMediaLibraryReferenceObservers(): void
+    {
+        $mediaClass = config('media-library.media_model', Media::class);
+        $mediaClass::observe(MediaLibraryReferenceMediaObserver::class);
+
+        $referencers = array_merge(
+            MediaLibraryUsage::contentModels(),
+            [
+                Page::class,
+                Industry::class,
+                LandingPage::class,
+                Newsletter::class,
+                Testimonial::class,
+                WebsiteSetting::class,
+                SeoMeta::class,
+            ],
+        );
+
+        foreach (array_unique($referencers) as $model) {
+            $model::observe(MediaLibraryReferenceModelObserver::class);
         }
     }
 

@@ -866,6 +866,19 @@ php artisan queue:work --queue=media,default --tries=1 --timeout=900
 ```
 Set `MEDIA_QUEUE_CONNECTION` and `MEDIA_QUEUE=media` in `.env` for dedicated media processing.
 
+### Usage index (library delete protection)
+
+Library file usage is tracked in `media_library_references` (indexed by library `media.id`) instead of full-table `LIKE` scans on editorial `content`.
+
+After deploying the migration on each environment:
+
+```bash
+php artisan media-library:backfill-references --apply
+php artisan media-library:verify-references --strict --apply
+```
+
+Until `verify-references --apply` succeeds, the app unions the index with the legacy `LIKE` scan so existing citations stay protected.
+
 ---
 
 ## 16. Artisan Commands

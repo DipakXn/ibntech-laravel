@@ -12,6 +12,8 @@ use App\Models\User;
 use App\Support\MediaLibrary\MediaLibraryCatalog;
 use App\Support\MediaLibrary\MediaLibraryCopier;
 use App\Support\MediaLibrary\MediaLibraryFileValidator;
+use App\Models\MediaLibraryReference;
+use App\Support\MediaLibrary\MediaLibraryReferencesState;
 use App\Support\MediaLibrary\MediaLibraryUploader;
 use App\Support\MediaLibrary\MediaLibraryUsage;
 use Filament\Actions\Testing\TestAction;
@@ -35,6 +37,7 @@ class MediaLibraryTest extends TestCase
         $this->withoutVite();
         Storage::fake('media');
         config(['cms.legacy_super_admin_emails' => []]);
+        MediaLibraryReferencesState::clearForTesting();
         Filament::setCurrentPanel('admin');
     }
 
@@ -193,6 +196,9 @@ class MediaLibraryTest extends TestCase
             ],
         ]);
 
+        $blog->refresh();
+        $this->assertSame($source->getKey(), data_get($blog->content[0], 'data.'.MediaLibraryUsage::LIBRARY_MEDIA_ID));
+
         $this->assertNotNull($copy->fresh());
         $this->assertSame($blockId, $copy->fresh()->getCustomProperty('block_id'));
         $this->assertTrue(Storage::disk('media')->exists($originalPath));
@@ -237,7 +243,8 @@ class MediaLibraryTest extends TestCase
     {
         $source = app(MediaLibraryUploader::class)->store(UploadedFile::fake()->image('cited.jpg'));
         $relative = $source->getPathRelativeToRoot();
-        $this->blog()->update([
+        $blog = $this->blog();
+        $blog->update([
             'content' => [
                 ['type' => 'image', 'data' => ['url' => '/uploads/'.$relative, 'alt' => 'Cited']],
             ],
@@ -248,6 +255,39 @@ class MediaLibraryTest extends TestCase
         $this->assertNotNull($reason);
         $this->assertStringContainsString('Launch post', $reason);
         $this->assertNotNull($source->fresh());
+
+        $this->assertDatabaseHas('media_library_references', [
+            'media_id' => $source->getKey(),
+            'referencer_type' => Blog::class,
+            'referencer_id' => $blog->getKey(),
+            'kind' => MediaLibraryReference::KIND_REFERENCED_IN,
+        ]);
+    }
+
+    public function test_indexed_usage_does_not_query_content_when_verified(): void
+    {
+        $source = app(MediaLibraryUploader::class)->store(UploadedFile::fake()->image('indexed.jpg'));
+        $blog = $this->blog();
+        $blog->update([
+            'content' => [
+                ['type' => 'image', 'data' => ['url' => '/uploads/'.$source->getPathRelativeToRoot(), 'alt' => 'Cited']],
+            ],
+        ]);
+
+        MediaLibraryReferencesState::markVerified();
+
+        $likeQueries = 0;
+
+        $this->app['db']->listen(function ($query) use (&$likeQueries): void {
+            if (preg_match('/\bcontent\b.*\blike\b/i', $query->sql)) {
+                $likeQueries++;
+            }
+        });
+
+        app(MediaLibraryUsage::class)->references($source->fresh());
+
+        $this->assertSame(0, $likeQueries);
+        $this->assertFalse(app(MediaLibraryUsage::class)->canDelete($source->fresh()));
     }
 
     public function test_blade_files_are_not_imported(): void

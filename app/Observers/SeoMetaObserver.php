@@ -4,11 +4,17 @@ namespace App\Observers;
 
 use App\Models\SeoMeta;
 use App\Models\User;
+use App\Support\MediaLibrary\MediaLibraryReferenceSync;
 use App\Support\Seo\JsonLdScriptEncoder;
 use Illuminate\Validation\ValidationException;
 
 class SeoMetaObserver
 {
+    public function saved(SeoMeta $seoMeta): void
+    {
+        app(MediaLibraryReferenceSync::class)->syncReferencedIn($seoMeta);
+    }
+
     public function saving(SeoMeta $seoMeta): void
     {
         $actor = auth()->user();

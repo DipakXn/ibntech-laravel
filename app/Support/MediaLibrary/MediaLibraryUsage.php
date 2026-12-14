@@ -21,6 +21,7 @@ use App\Models\Ebook;
 use App\Models\Industry;
 use App\Models\LandingPage;
 use App\Models\MediaLibrary;
+use App\Models\MediaLibraryReference;
 use App\Models\Newsletter;
 use App\Models\Page;
 use App\Models\PressRelease;
@@ -29,7 +30,6 @@ use App\Models\Testimonial;
 use App\Models\WebsiteSetting;
 use App\Models\WhitePaper;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Collection;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
@@ -39,6 +39,8 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 class MediaLibraryUsage
 {
     public const COPIED_FROM = 'copied_from_media_id';
+
+    public const LIBRARY_MEDIA_ID = 'library_media_id';
 
     /**
      * @var array<class-string<Model>, class-string>
@@ -69,19 +71,32 @@ class MediaLibraryUsage
         WhitePaper::class,
     ];
 
+    public function __construct(
+        private MediaLibraryLegacyContentReferences $legacyContentReferences,
+    ) {}
+
+    /**
+     * @return list<class-string<Model>>
+     */
+    public static function contentModels(): array
+    {
+        return self::CONTENT_MODELS;
+    }
+
     public function listHtml(Media $media): HtmlString
     {
         $parts = [$this->linkHtml($this->describe($media->model))];
 
         if ($media->model_type === MediaLibrary::class) {
-            $copies = $this->copies($media);
+            $copied = collect($this->references($media))
+                ->filter(fn (array $reference): bool => ($reference['reason'] ?? '') === 'Copied to');
 
-            if ($copies->isEmpty()) {
+            if ($copied->isEmpty()) {
                 $parts[] = '<span>Not used by content yet.</span>';
             }
 
-            foreach ($copies as $copy) {
-                $parts[] = '<span>Copied to '.$this->linkHtml($this->describe($copy->model)).'</span>';
+            foreach ($copied as $reference) {
+                $parts[] = '<span>Copied to '.$this->linkHtml($reference).'</span>';
             }
         }
 
@@ -90,15 +105,17 @@ class MediaLibraryUsage
 
     public function detailHtml(Media $media): HtmlString
     {
+        $references = $this->references($media);
+
         $parts = [
             '<div><strong>Stored as</strong><br>'.$this->linkHtml($this->describe($media->model)).'</div>',
         ];
 
-        foreach ($this->references($media) as $reference) {
+        foreach ($references as $reference) {
             $parts[] = '<div><strong>'.$reference['reason'].'</strong><br>'.$this->linkHtml($reference).'</div>';
         }
 
-        if ($media->model_type === MediaLibrary::class && $this->references($media) === []) {
+        if ($media->model_type === MediaLibrary::class && $references === []) {
             $parts[] = '<div>Not used by content yet.</div>';
         }
 
@@ -155,37 +172,101 @@ class MediaLibraryUsage
      */
     public function references(Media $media): array
     {
-        $references = [];
-
-        foreach ($this->copies($media) as $copy) {
-            $described = $this->describe($copy->model);
-            $described['reason'] = 'Copied to';
-            $references[] = $described;
+        if ($media->model_type !== MediaLibrary::class) {
+            return [];
         }
 
-        $needle = trim((string) $media->getPathRelativeToRoot(), '/');
+        $references = $this->indexedReferences($media);
 
-        if ($needle === '') {
-            return $references;
-        }
-
-        $like = '%'.addcslashes($needle, '%_\\').'%';
-
-        foreach (self::CONTENT_MODELS as $class) {
-            $query = $class::query();
-
-            if (in_array(SoftDeletes::class, class_uses_recursive($class), true)) {
-                $query->withTrashed();
-            }
-
-            foreach ($query->where('content', 'like', $like)->get() as $record) {
-                $described = $this->describe($record);
-                $described['reason'] = 'Referenced in';
-                $references[] = $described;
-            }
+        if (! MediaLibraryReferencesState::verified()) {
+            $references = $this->mergeReferences($references, $this->legacyIndexedReferences($media));
         }
 
         return $references;
+    }
+
+    /**
+     * @return list<array{label: string, url: ?string, reason: string}>
+     */
+    private function indexedReferences(Media $media): array
+    {
+        $references = [];
+
+        MediaLibraryReference::query()
+            ->where('media_id', $media->getKey())
+            ->with(['referencer'])
+            ->orderBy('kind')
+            ->each(function (MediaLibraryReference $row) use (&$references): void {
+                $referencer = $row->referencer;
+
+                if (! $referencer instanceof Model) {
+                    return;
+                }
+
+                $described = $this->describe($referencer);
+                $described['reason'] = $row->kind === MediaLibraryReference::KIND_COPIED_TO
+                    ? 'Copied to'
+                    : 'Referenced in';
+                $references[] = $described;
+            });
+
+        return $this->dedupeReferences($references);
+    }
+
+    /**
+     * @return list<array{label: string, url: ?string, reason: string}>
+     */
+    private function legacyIndexedReferences(Media $media): array
+    {
+        $references = [];
+
+        foreach ($this->legacyContentReferences->referencersForLibraryMedia($media) as $row) {
+            $class = $row['referencer_type'];
+            $record = $class::query()->withTrashed()->find($row['referencer_id']);
+
+            if (! $record instanceof Model) {
+                continue;
+            }
+
+            $described = $this->describe($record);
+            $described['reason'] = 'Referenced in';
+            $references[] = $described;
+        }
+
+        return $references;
+    }
+
+    /**
+     * @param  list<array{label: string, url: ?string, reason: string}>  $primary
+     * @param  list<array{label: string, url: ?string, reason: string}>  $secondary
+     * @return list<array{label: string, url: ?string, reason: string}>
+     */
+    private function mergeReferences(array $primary, array $secondary): array
+    {
+        return $this->dedupeReferences(array_merge($primary, $secondary));
+    }
+
+    /**
+     * @param  list<array{label: string, url: ?string, reason: string}>  $references
+     * @return list<array{label: string, url: ?string, reason: string}>
+     */
+    private function dedupeReferences(array $references): array
+    {
+        $seen = [];
+        $deduped = [];
+
+        foreach ($references as $reference) {
+            $key = ($reference['reason'] ?? '').'|'.($reference['label'] ?? '');
+
+            if (isset($seen[$key])) {
+                continue;
+            }
+
+            $seen[$key] = true;
+            $deduped[] = $reference;
+        }
+
+        return $deduped;
     }
 
     /**

@@ -8,7 +8,6 @@ use App\Models\Concerns\SoftDeletesContent;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
-use Illuminate\Support\Facades\Cache;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 
@@ -32,21 +31,6 @@ class Newsletter extends Model implements HasMedia
         return [
             'published_at' => 'datetime',
         ];
-    }
-
-    protected static function booted(): void
-    {
-        static::saved(function (self $newsletter): void {
-            Cache::forget("newsletter:{$newsletter->slug}");
-
-            if ($newsletter->wasChanged('slug')) {
-                Cache::forget('newsletter:'.$newsletter->getOriginal('slug'));
-            }
-        });
-
-        static::deleted(function (self $newsletter): void {
-            Cache::forget("newsletter:{$newsletter->slug}");
-        });
     }
 
     public function seoMeta(): MorphOne

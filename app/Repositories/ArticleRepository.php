@@ -4,12 +4,15 @@ namespace App\Repositories;
 
 use App\Models\Article;
 use App\Pagination\PathPagePaginator;
+use App\Services\PublicContent\PublicContentCacheService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Cache;
 
 class ArticleRepository
 {
+    public function __construct(private readonly PublicContentCacheService $cache) {}
+
     public function latestPublished(int $limit = 3): Collection
     {
         return Article::query()
@@ -37,7 +40,13 @@ class ArticleRepository
 
     public function findPublishedBySlug(string $slug): ?Article
     {
-        return Cache::remember("article:{$slug}", now()->addMinutes(10), function () use ($slug) {
+        $key = $this->cache->keyFor(Article::class, $slug);
+
+        if ($key === null) {
+            return null;
+        }
+
+        return Cache::remember($key, now()->addMinutes(10), function () use ($slug) {
             return Article::query()
                 ->published()
                 ->with(['category', 'seoMeta'])

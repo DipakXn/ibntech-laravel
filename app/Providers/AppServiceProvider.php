@@ -20,12 +20,14 @@ use App\Models\WebsiteSetting;
 use App\Models\WhitePaper;
 use App\Observers\ContentSlugRedirectObserver;
 use App\Observers\EditorialPublicationObserver;
+use App\Observers\PublicContentCacheObserver;
 use App\Observers\SeoMetaObserver;
 use App\Observers\SitemapCacheObserver;
 use App\Routing\UrlGenerator;
 use App\Services\Analytics\PageViewTracker;
 use App\Services\CookieConsent\CookieConsentRepository;
 use App\Services\EmailLogService;
+use App\Services\PublicContent\PublicContentCacheService;
 use App\Services\SeoService;
 use App\Services\SmtpSettingService;
 use App\Services\WebsiteSettingService;
@@ -152,6 +154,7 @@ class AppServiceProvider extends ServiceProvider
         });
 
         $this->registerSitemapCacheObservers();
+        $this->registerPublicContentCacheObservers();
         $this->registerEditorialPublicationObserver();
 
         Event::listen(JobFailed::class, function (JobFailed $event): void {
@@ -179,6 +182,13 @@ class AppServiceProvider extends ServiceProvider
     {
         foreach (EditorialPublication::models() as $model) {
             $model::observe(EditorialPublicationObserver::class);
+        }
+    }
+
+    private function registerPublicContentCacheObservers(): void
+    {
+        foreach (PublicContentCacheService::cachedModels() as $model) {
+            $model::observe(PublicContentCacheObserver::class);
         }
     }
 

@@ -5,12 +5,15 @@ namespace App\Repositories;
 use App\Models\CaseStudy;
 use App\Models\Category;
 use App\Pagination\PathPagePaginator;
+use App\Services\PublicContent\PublicContentCacheService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Cache;
 
 class CaseStudyRepository
 {
+    public function __construct(private readonly PublicContentCacheService $cache) {}
+
     public function paginatePublished(int $perPage = 9, int $page = 1, ?string $path = null): LengthAwarePaginator
     {
         $results = CaseStudy::query()
@@ -28,7 +31,13 @@ class CaseStudyRepository
 
     public function findPublishedBySlug(string $slug): ?CaseStudy
     {
-        return Cache::remember("case-study:{$slug}", now()->addMinutes(10), function () use ($slug) {
+        $key = $this->cache->keyFor(CaseStudy::class, $slug);
+
+        if ($key === null) {
+            return null;
+        }
+
+        return Cache::remember($key, now()->addMinutes(10), function () use ($slug) {
             return CaseStudy::query()
                 ->published()
                 ->with('seoMeta')

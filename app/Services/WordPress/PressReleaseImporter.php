@@ -7,7 +7,6 @@ use App\Models\PressReleaseImport;
 use App\Models\SeoMeta;
 use App\Support\BlockContent;
 use Carbon\Carbon;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Throwable;
@@ -227,8 +226,6 @@ class PressReleaseImporter
         $pressRelease = $this->writePost($post, $publishedAt, $blocks);
 
         $this->importMedia($pressRelease, $featured['url'] ?? null, $images, $report);
-
-        Cache::forget("press-release:{$pressRelease->slug}");
 
         $report->created++;
         $report->createdSlugs[] = $pressRelease->slug;

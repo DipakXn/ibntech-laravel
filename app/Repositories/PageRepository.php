@@ -3,24 +3,33 @@
 namespace App\Repositories;
 
 use App\Models\Page;
+use App\Services\PublicContent\PublicContentCacheService;
 use Illuminate\Support\Facades\Cache;
 
 class PageRepository
 {
+    public function __construct(private readonly PublicContentCacheService $cache) {}
+
     public function getHomePage(): ?Page
     {
-        return Cache::remember('page:home', now()->addMinutes(10), function () {
+        return Cache::remember($this->cache->pageHomeKey(), now()->addMinutes(10), function () {
             return Page::query()
                 ->published()
                 ->with('seoMeta')
-                ->where('slug', 'home')
+                ->where('slug', PublicContentCacheService::PAGE_HOME_SLUG)
                 ->first();
         });
     }
 
     public function findPublishedBySlug(string $slug): ?Page
     {
-        return Cache::remember("page:{$slug}", now()->addMinutes(10), function () use ($slug) {
+        $key = $this->cache->keyFor(Page::class, $slug);
+
+        if ($key === null) {
+            return null;
+        }
+
+        return Cache::remember($key, now()->addMinutes(10), function () use ($slug) {
             return Page::query()
                 ->published()
                 ->with('seoMeta')
@@ -29,4 +38,3 @@ class PageRepository
         });
     }
 }
-

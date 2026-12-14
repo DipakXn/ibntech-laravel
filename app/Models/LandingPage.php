@@ -8,7 +8,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
-use Illuminate\Support\Facades\Cache;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 
@@ -32,21 +31,6 @@ class LandingPage extends Model implements HasMedia
         return [
             'published_at' => 'datetime',
         ];
-    }
-
-    protected static function booted(): void
-    {
-        static::saved(function (self $page): void {
-            Cache::forget("landing-page:{$page->slug}");
-
-            if ($page->wasChanged('slug')) {
-                Cache::forget('landing-page:'.$page->getOriginal('slug'));
-            }
-        });
-
-        static::deleted(function (self $page): void {
-            Cache::forget("landing-page:{$page->slug}");
-        });
     }
 
     public function seoMeta(): MorphOne

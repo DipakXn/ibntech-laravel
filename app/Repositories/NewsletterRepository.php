@@ -3,12 +3,15 @@
 namespace App\Repositories;
 
 use App\Models\Newsletter;
+use App\Services\PublicContent\PublicContentCacheService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 
 class NewsletterRepository
 {
+    public function __construct(private readonly PublicContentCacheService $cache) {}
+
     public function latestPublished(int $limit = 3): Collection
     {
         return Newsletter::query()
@@ -30,7 +33,13 @@ class NewsletterRepository
 
     public function findPublishedBySlug(string $slug): ?Newsletter
     {
-        return Cache::remember("newsletter:{$slug}", now()->addMinutes(10), function () use ($slug) {
+        $key = $this->cache->keyFor(Newsletter::class, $slug);
+
+        if ($key === null) {
+            return null;
+        }
+
+        return Cache::remember($key, now()->addMinutes(10), function () use ($slug) {
             return Newsletter::query()
                 ->published()
                 ->with('seoMeta')

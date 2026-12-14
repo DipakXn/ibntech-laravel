@@ -98,13 +98,7 @@
         <meta property="article:tag" content="{{ $articleTag }}">
     @endforeach
 
-    @if(!empty($seo['json_ld']))
-        <script type="application/ld+json">{!! $seo['json_ld'] !!}</script>
-    @endif
-
-    @if(!empty($seo['custom_head_code']))
-        {!! $seo['custom_head_code'] !!}
-    @endif
+    @include('partials.seo-structured-data')
 
     @if(!empty($websiteSettings?->google_site_verification))
         <meta name="google-site-verification" content="{{ $websiteSettings->google_site_verification }}">

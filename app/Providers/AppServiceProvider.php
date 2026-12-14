@@ -20,6 +20,7 @@ use App\Models\WebsiteSetting;
 use App\Models\WhitePaper;
 use App\Observers\ContentSlugRedirectObserver;
 use App\Observers\EditorialPublicationObserver;
+use App\Observers\SeoMetaObserver;
 use App\Observers\SitemapCacheObserver;
 use App\Routing\UrlGenerator;
 use App\Services\Analytics\PageViewTracker;
@@ -96,6 +97,7 @@ class AppServiceProvider extends ServiceProvider
 
         $this->trustCloudflareProxies();
         $this->registerContentSlugRedirectObservers();
+        SeoMeta::observe(SeoMetaObserver::class);
 
         $this->app->terminating(function (): void {
             $this->app->make(PageViewTracker::class)->flush();

@@ -344,6 +344,11 @@ class SeoServiceTest extends TestCase
         $service = new SeoService;
         $service->setCurrentForModel($page);
 
-        $this->assertSame($stored, $service->current()['json_ld']);
+        $current = $service->current()['json_ld'];
+        $this->assertNotNull($current);
+        $this->assertSame(
+            json_decode($stored, true),
+            json_decode($current, true),
+        );
     }
 }

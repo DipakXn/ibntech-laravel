@@ -8,6 +8,7 @@ use App\Models\LandingPage;
 use App\Models\Newsletter;
 use App\Models\Page;
 use App\Support\ApplicationUrl;
+use App\Support\Seo\JsonLdScriptEncoder;
 use Illuminate\Database\Eloquent\Model;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
@@ -109,7 +110,7 @@ class SeoService
                 'article_tags' => $this->normalizeArticleTags($seoMeta->article_tags ?? null),
                 'reading_time' => $this->readingTime($model, $seoMeta),
 
-                'json_ld' => $seoMeta->json_ld ?: $this->generateJsonLdForModel($model, $seoMeta),
+                'json_ld' => $this->resolveJsonLdString($model, $seoMeta),
 
                 'sitemap_include' => $seoMeta->sitemap_include ?? true,
                 'redirect_url' => $seoMeta->redirect_url ?? null,
@@ -170,7 +171,21 @@ class SeoService
         $seo['og_locale'] = $this->normalizeOgLocale($seo['og_locale'] ?? null);
         $seo['article_tags'] = $this->normalizeArticleTags($seo['article_tags'] ?? null);
 
+        $jsonLd = $this->nonEmptyString($seo['json_ld'] ?? null);
+        $seo['json_ld'] = $jsonLd !== null ? JsonLdScriptEncoder::encodeForScript($jsonLd) : null;
+
         return $seo;
+    }
+
+    protected function resolveJsonLdString(Model $model, object $seoMeta): ?string
+    {
+        $stored = $this->nonEmptyString($seoMeta->json_ld ?? null);
+
+        if ($stored !== null && JsonLdScriptEncoder::decode($stored) !== null) {
+            return $stored;
+        }
+
+        return $this->generateJsonLdForModel($model, $seoMeta);
     }
 
     protected function defaults(): array
@@ -318,7 +333,13 @@ class SeoService
                 ];
             }
 
-            return json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+            return json_encode($data, JSON_HEX_TAG
+                | JSON_HEX_AMP
+                | JSON_HEX_APOS
+                | JSON_HEX_QUOT
+                | JSON_UNESCAPED_SLASHES
+                | JSON_UNESCAPED_UNICODE
+                | JSON_PRETTY_PRINT);
         } catch (\Throwable $e) {
             return null;
         }

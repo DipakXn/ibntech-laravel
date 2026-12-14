@@ -10,6 +10,21 @@ class WebsiteSetting extends Model implements HasMedia
 {
     use InteractsWithMedia;
 
+    protected static function booted(): void
+    {
+        static::saving(function (WebsiteSetting $settings): void {
+            $actor = auth()->user();
+
+            if ($actor instanceof User && ! $actor->isAdministrator()) {
+                foreach (['custom_head_code', 'custom_body_end_code'] as $attribute) {
+                    if ($settings->isDirty($attribute)) {
+                        $settings->{$attribute} = $settings->getOriginal($attribute);
+                    }
+                }
+            }
+        });
+    }
+
     protected $fillable = [
         'site_name',
         'organization_name',

@@ -17,6 +17,7 @@
     <input type="hidden" wire:model="formName">
     <x-forms.submission-page-url-hidden />
     <x-forms.lead-source-hidden />
+    <x-forms.honeypot :id-prefix="$idPrefix" />
     @if($formName === 'pricing-enquire')
         <input type="hidden" wire:model="service" name="package_selected" aria-hidden="true">
     @endif

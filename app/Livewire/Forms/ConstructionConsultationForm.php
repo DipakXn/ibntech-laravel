@@ -3,6 +3,7 @@
 namespace App\Livewire\Forms;
 
 use App\Livewire\Concerns\HasReCaptcha;
+use App\Livewire\Concerns\ProtectsFormSubmissions;
 use App\Livewire\Concerns\ProvidesOrganicLeadSource;
 use App\Services\LeadService;
 use App\Support\PathPageUrl;
@@ -14,6 +15,7 @@ use Throwable;
 class ConstructionConsultationForm extends Component
 {
     use HasReCaptcha;
+    use ProtectsFormSubmissions;
     use ProvidesOrganicLeadSource;
 
     public const LOOKING_FOR_DETAILED = 'Construction Engineering & Back Office Support';
@@ -245,7 +247,21 @@ class ConstructionConsultationForm extends Component
         }
 
         try {
+            $this->sanitizeFormInput();
+
+            if ($this->isAutomatedSpamSubmission()) {
+                $this->respondToAutomatedSpamSubmission();
+
+                return;
+            }
+
             $validated = $this->validate($this->stepThreeRules());
+
+            if ($this->rejectSubmissionRateLimit()) {
+                return;
+            }
+
+            $this->recordSubmissionRateLimitHit();
 
             unset($validated['acceptedTerms'], $validated['recaptchaToken']);
 
@@ -282,6 +298,7 @@ class ConstructionConsultationForm extends Component
                 'hireWhen',
                 'message',
                 'step',
+                'website',
             ]);
             $this->step = 1;
             $this->acceptedTerms = true;
@@ -296,6 +313,19 @@ class ConstructionConsultationForm extends Component
             report($exception);
             $this->submitError = 'Something went wrong while sending your message. Please try again.';
         }
+    }
+
+    protected function sanitizeFormInput(): void
+    {
+        $this->name = $this->sanitizePublicFormString($this->name);
+        $this->email = strtolower($this->sanitizePublicFormString($this->email));
+        $this->phone = $this->phone !== null ? $this->sanitizePublicFormString($this->phone) : null;
+        $this->lookingFor = $this->lookingFor !== null ? $this->sanitizePublicFormString($this->lookingFor) : null;
+        $this->neededService = $this->neededService !== null ? $this->sanitizePublicFormString($this->neededService) : null;
+        $this->resourceType = $this->resourceType !== null ? $this->sanitizePublicFormString($this->resourceType) : null;
+        $this->hireWhen = $this->hireWhen !== null ? $this->sanitizePublicFormString($this->hireWhen) : null;
+        $this->message = $this->sanitizePublicFormString($this->message);
+        $this->sanitizeSpamProtectionFields();
     }
 
     public function render()

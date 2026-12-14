@@ -2,6 +2,7 @@
     <input type="hidden" wire:model="formName">
     <input type="hidden" wire:model="pageUrl">
     <x-forms.lead-source-hidden />
+    <x-forms.honeypot :id-prefix="'ebook-'.$this->getId()" />
 
     @if($ebookSlug !== '')
         <input type="hidden" wire:model="ebookSlug">

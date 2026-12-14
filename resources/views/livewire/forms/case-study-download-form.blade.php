@@ -2,6 +2,7 @@
     <input type="hidden" wire:model="formName">
     <input type="hidden" wire:model="pageUrl">
     <x-forms.lead-source-hidden />
+    <x-forms.honeypot :id-prefix="'case-study-'.$this->getId()" />
     <input type="hidden" wire:model="caseStudySlug">
     <input type="hidden" wire:model="caseStudyTitle">
 

@@ -11,17 +11,7 @@
     novalidate
 >
     <x-forms.submission-page-url-hidden />
-    <div class="honeypot-field" aria-hidden="true">
-        <label for="{{ $fieldId('website') }}">Website</label>
-        <input
-            id="{{ $fieldId('website') }}"
-            type="text"
-            name="website"
-            wire:model="website"
-            tabindex="-1"
-            autocomplete="off"
-        >
-    </div>
+    <x-forms.honeypot :id-prefix="$idPrefix" />
 
     @if($submitError)
         <p class="contact-form__error contact-form__banner" role="alert">{{ $submitError }}</p>

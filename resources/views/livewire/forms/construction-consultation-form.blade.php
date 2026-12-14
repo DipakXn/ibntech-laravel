@@ -13,6 +13,7 @@
     <input type="hidden" wire:model="formName">
     <input type="hidden" wire:model="pageUrl">
     <x-forms.lead-source-hidden />
+    <x-forms.honeypot :id-prefix="$idPrefix" />
 
     <ol class="fccons-steps" data-step="{{ $step }}" aria-label="Form progress">
         <li class="{{ $step === 1 ? 'is-active' : 'is-complete' }}">

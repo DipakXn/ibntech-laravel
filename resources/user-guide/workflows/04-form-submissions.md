@@ -45,7 +45,14 @@ Landing-page inquiries ignore a duplicate from the same email, form name, and IP
 
 ## Spam checks
 
-Forms that include reCAPTCHA require it when both `RECAPTCHA_SITE_KEY` and `RECAPTCHA_SECRET_KEY` are set. If either key is empty, that check is skipped. The construction consultation form and landing inquiries are among the forms that use it.
+Public Livewire forms (contact, lead CTA, downloads, newsletter, construction consultation, landing inquiries, and quote modals) share several server-side checks:
+
+- **Honeypot** — A hidden “website” field must stay empty. Bots that fill it see the normal success state but no row is stored and no notification is queued.
+- **Timing** — Submissions within two seconds of the form loading are treated as automated and handled like honeypot hits.
+- **Rate limit** — Up to five successful submissions per minute per visitor IP **per form name** (for example `contact` vs `vapt-pricing-quote` vs `lead`). Landing-page inquiries share one bucket per IP (`landing-inquiry`). When limited, the visitor sees “Too many submissions. Please try again shortly.” on the email field.
+- **Sanitization** — Text fields are trimmed and stripped of HTML tags before validation and storage on non-landing public forms (landing inquiries use the same approach).
+
+**reCAPTCHA** — When both `RECAPTCHA_SITE_KEY` and `RECAPTCHA_SECRET_KEY` are set, forms that include the widget require a valid token. If either key is empty, that check is skipped.
 
 ## If a notification never arrives
 

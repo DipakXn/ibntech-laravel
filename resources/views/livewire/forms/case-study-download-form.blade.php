@@ -51,7 +51,6 @@
     <x-forms.recaptcha />
 
     <button type="submit" class="contact-form__submit case-study-download-form__submit" wire:loading.attr="disabled" wire:target="submit">
-        <span wire:loading.remove>Unlock PDF Download</span>
-        <span wire:loading wire:target="submit">Submitting...</span>
+        <x-forms.submit-button-labels label="Unlock PDF Download" />
     </button>
 </form>

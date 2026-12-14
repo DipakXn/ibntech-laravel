@@ -904,12 +904,28 @@ const getScrollableParent = (element) => {
     return null;
 };
 
+window.playFormSuccessMotion = (element) => {
+    if (!(element instanceof HTMLElement)) {
+        return;
+    }
+
+    const icon = element.querySelector('.form-success__icon');
+
+    element.classList.remove('form-success--motion');
+    icon?.classList.remove('form-success__icon--motion');
+    void element.offsetWidth;
+    element.classList.add('form-success--motion');
+    icon?.classList.add('form-success__icon--motion');
+};
+
 window.revealFormSuccess = (element) => {
     if (!(element instanceof HTMLElement)) {
         return;
     }
 
     const reveal = () => {
+        window.playFormSuccessMotion?.(element);
+
         const container = getScrollableParent(element);
 
         if (container) {

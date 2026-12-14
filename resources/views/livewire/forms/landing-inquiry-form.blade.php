@@ -18,9 +18,7 @@
     @endif
 
     @if($submitted)
-        <x-forms.success-alert title="Request submitted">
-            Thank you. Your message has been submitted.
-        </x-forms.success-alert>
+        <x-forms.success-alert />
     @endif
 
     <div class="contact-form__field">
@@ -121,7 +119,6 @@
         wire:loading.attr="disabled"
         wire:target="submit"
     >
-        <span wire:loading.remove wire:target="submit">Submit</span>
-        <span wire:loading wire:target="submit">Sending...</span>
+        <x-forms.submit-button-labels label="Submit" />
     </button>
 </form>

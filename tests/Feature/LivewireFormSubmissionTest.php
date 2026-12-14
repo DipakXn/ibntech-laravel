@@ -86,7 +86,9 @@ class LivewireFormSubmissionTest extends TestCase
             ->set('pageUrl', 'https://example.com/contact')
             ->call('submit')
             ->assertSet('submitted', true)
-            ->assertHasNoErrors();
+            ->assertHasNoErrors()
+            ->assertSee('Submission successful')
+            ->assertSee('Your form has been submitted. Thank you for reaching out!');
 
         $this->assertDatabaseHas('form_submissions', [
             'email' => 'jane@example.com',

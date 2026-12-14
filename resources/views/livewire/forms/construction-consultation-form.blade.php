@@ -35,9 +35,7 @@
     @endif
 
     @if($submitted)
-        <x-forms.success-alert title="Message submitted">
-            Thank you. Your message has been submitted.
-        </x-forms.success-alert>
+        <x-forms.success-alert />
     @endif
 
     <div class="fccons-form__stages">
@@ -184,8 +182,7 @@
                     wire:loading.attr="disabled"
                     wire:target="submit"
                 >
-                    <span wire:loading.remove wire:target="submit">Book Your Appointment</span>
-                    <span wire:loading wire:target="submit">Sending...</span>
+                    <x-forms.submit-button-labels label="Book Your Appointment" />
                 </button>
             </div>
         </div>

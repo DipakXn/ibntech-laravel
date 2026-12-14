@@ -1,5 +1,6 @@
 @props([
-    'title' => 'Success',
+    'title' => 'Submission successful',
+    'message' => 'Your form has been submitted. Thank you for reaching out!',
 ])
 
 <div
@@ -13,12 +14,14 @@
     x-init="$nextTick(() => window.revealFormSuccess?.($el))"
 >
     <span class="form-success__icon" aria-hidden="true">
-        <i class="fa-solid fa-circle-check"></i>
+        <x-forms.success-check-icon />
     </span>
     <div class="form-success__body">
         <p class="form-success__title">{{ $title }}</p>
         @if ($slot->isNotEmpty())
             <div class="form-success__message">{{ $slot }}</div>
+        @elseif ($message !== '')
+            <div class="form-success__message">{{ $message }}</div>
         @endif
         @isset($actions)
             <div class="form-success__actions">

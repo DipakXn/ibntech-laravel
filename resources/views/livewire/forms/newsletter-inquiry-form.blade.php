@@ -5,9 +5,7 @@
     <x-forms.honeypot id-prefix="newsletter" />
 
     @if($submitted)
-        <x-forms.success-alert title="Inquiry submitted">
-            Thank you. Your inquiry has been submitted.
-        </x-forms.success-alert>
+        <x-forms.success-alert />
     @endif
 
     <div>
@@ -74,7 +72,6 @@
     <x-forms.recaptcha errorClass="contact-form__error" />
 
     <button type="submit" class="newsletter-form__submit" wire:loading.attr="disabled" wire:target="submit">
-        <span wire:loading.remove>Submit</span>
-        <span wire:loading wire:target="submit">Sending...</span>
+        <x-forms.submit-button-labels label="Submit" />
     </button>
 </form>

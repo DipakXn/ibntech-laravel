@@ -47,6 +47,13 @@
 #   public/hot
 #   bootstrap/cache/*.php
 # Do not put secrets from .env into this file.
+#
+# Database migrations are not part of deploy.sh. After an approved deploy,
+# run migrate.sh from the Git clone:
+#   staging:    /bin/bash ./migrate.sh --approve
+#   production: /bin/bash ./migrate.sh --approve --production
+# Optional override for the migrate lock file (default: migrate.lock beside deploy.lock):
+# MIGRATE_LOCK_FILE="/home/devtech/deploy-configs/staging/migrate.lock"
 
 DEPLOY_ENV="staging"
 SITE_HOST="dev.ibntech.com"

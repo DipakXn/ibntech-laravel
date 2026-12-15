@@ -8,7 +8,7 @@ Repository facts below were read from this project on 7 October 2026. Anything t
 
 Related documents:
 
-- `deploy.sh` and `.cpanel.yml` — the deploy that cPanel runs. Both are in the repository root
+- `deploy.sh`, `deploy-lib.sh`, `migrate.sh`, and `.cpanel.yml` — cPanel runs only `deploy.sh` from `.cpanel.yml`. `migrate.sh` is a separate, flag-approved migration step
 - `deploy-config.sh.example` — committed template for the server-only config
 - `docs/PRODUCTION_DEPLOYMENT.md` — cPanel requirements, cron, and the same directory layout
 - `docs/media-uploads-deployment.md` — media disk paths for local, staging, and production
@@ -453,6 +453,15 @@ The script is `deploy.sh` in the repository root. It stays identical on both bra
 
    `vendor/` is not in Git. The Linux `composer install` is the only copy that runs. Do not skip Composer.
 
+   Immediately after install:
+
+   ```bash
+   "$PHP_BIN" artisan package:discover --ansi
+   "$PHP_BIN" "$COMPOSER_BIN" validate --no-check-publish --no-interaction
+   ```
+
+   `package:discover` replaces the part of `post-autoload-dump` that Composer skipped. The script runs `package:discover` again after `optimize:clear`, because that step deletes `bootstrap/cache/packages.php`.
+
 10. **Publish web files** ([section 10](#10-frontend-assets) and [section 11](#11-uploads)).
 11. **Leave server-only files untouched.** Never copy, overwrite, delete, or sync `.env`, `.env.*`, `public/.htaccess`, `storage/`, `public/uploads/`, `public/hot`, `public/robots.txt`, or `bootstrap/cache/*.php`. See [Permanent deployment rules](#permanent-deployment-rules).
 12. **Remove Windows runtime cache and rebuild it on Linux** ([Commands the deploy must run on Linux](#commands-the-deploy-must-run-on-linux)).
@@ -460,7 +469,8 @@ The script is `deploy.sh` in the repository root. It stays identical on both bra
 14. **On failure, roll back** the code and public files from the backup taken in step 6, then leave maintenance mode ([Rollback](#22-rollback)).
 15. **Do not** run `php artisan migrate`.
 16. **Do not** run destructive database commands.
-17. **Check protected paths** still exist: `{APP_DIR}/.env`, `{APP_DIR}/storage`, `{APP_DIR}/storage/app`, `{APP_DIR}/storage/logs`, `{PUBLIC_DIR}/uploads`, and `{PUBLIC_DIR}/.htaccess`. A missing path exits 1. The `EXIT` trap then restores the release archive and runs `artisan up`. An empty `uploads/` directory is a warning, not a failure.
+17. **Verify deployment artifacts and protected paths:** `php artisan --version` must succeed; `bootstrap/cache/packages.php` must exist; if `bootstrap/cache/config.php` exists it must not contain Windows paths (`C:\` or `C:/`). Check `{APP_DIR}/.env`, `{APP_DIR}/storage`, `{APP_DIR}/storage/app`, `{APP_DIR}/storage/logs`, `{PUBLIC_DIR}/uploads`, and `{PUBLIC_DIR}/.htaccess`. A missing required path exits 1. The `EXIT` trap then restores the release archive and runs `artisan up`. A missing `{PUBLIC_DIR}/build/manifest.json` or an empty `uploads/` directory is a warning, not a failure.
+18. **Prune old release backups** when `BACKUP_RETENTION` is set in `deploy-config.sh` (newest archives kept).
 
 ### Exclusions while copying into `APP_DIR`
 
@@ -599,6 +609,7 @@ cd /home/devtech/ibntech-core
 # production: cd /home/ibntech/ibntech-core
 
 "$PHP_BIN" artisan optimize:clear
+"$PHP_BIN" artisan package:discover --ansi
 "$PHP_BIN" artisan filament:upgrade
 "$PHP_BIN" artisan cms:optimize
 "$PHP_BIN" artisan filament:optimize
@@ -1017,21 +1028,29 @@ Order:
 5. Run the migration manually against that environment.
 6. Verify the application again.
 
+On SSH, run `migrate.sh` from the Git clone (same directory as `deploy.sh`). It is not in `.cpanel.yml`. Without `--approve` it refuses to run. Production requires `--approve --production`.
+
 On shared hosting without SSH, the cron-job method in [Appendix A.8](#a8--site-returned-http-500-after-deploy-missing-database-table) is the most reliable way to run migrations. Always delete the cron job after the migration log shows success.
 
-Staging:
+Staging (from the repository clone on the server):
 
 ```bash
-cd /home/devtech/ibntech-core
-# PHP_BIN is TO VERIFY ON SERVER
-"$PHP_BIN" artisan migrate:status
-"$PHP_BIN" artisan migrate --force
+cd /home/devtech/repositories/ibntech-laravel
+/bin/bash ./migrate.sh --approve
 ```
 
 Production, only after the staging migration has been verified:
 
 ```bash
-cd /home/ibntech/ibntech-core
+cd /home/ibntech/repositories/ibntech-laravel   # TO VERIFY ON SERVER
+/bin/bash ./migrate.sh --approve --production
+```
+
+Manual artisan (same guards: status first, then `--force`):
+
+```bash
+cd /home/devtech/ibntech-core
+# PHP_BIN is TO VERIFY ON SERVER
 "$PHP_BIN" artisan migrate:status
 "$PHP_BIN" artisan migrate --force
 ```

@@ -270,6 +270,8 @@ public/
 └── robots.txt                         # Local copy. Deploy does not copy it
 
 deploy.sh                                # cPanel deploy script (same on staging and main)
+deploy-lib.sh                            # Shared config bootstrap for deploy.sh and migrate.sh
+migrate.sh                               # Approved migrations only (not run by cPanel)
 .cpanel.yml                              # Runs /bin/bash $PWD/deploy.sh
 deploy-config.sh.example                 # Template only. The filled file stays on the server
 
@@ -1044,7 +1046,7 @@ It does not copy, overwrite, or delete:
 - `public/robots.txt` (the CMS writes `ibntech-core/public/robots.txt`; Apache serves `public_html/robots.txt`)
 - `bootstrap/cache/*.php`
 
-Do not run `config:cache` or `cms:optimize` on Windows before pushing. A Windows `bootstrap/cache/config.php` breaks Linux. The script rebuilds those caches on the server. It does not run migrations. After a release that contains new migrations, run `php artisan migrate --force` once for that environment, then remove any one-time cron used to do it.
+Do not run `config:cache` or `cms:optimize` on Windows before pushing. A Windows `bootstrap/cache/config.php` breaks Linux. The script rebuilds those caches on the server, runs `composer install` with `--no-scripts`, then `package:discover` (and again after `optimize:clear`). It does not run migrations. After deploy and database backup, run `/bin/bash ./migrate.sh --approve` on staging or `./migrate.sh --approve --production` on production when the release includes new migrations. Remove any one-time cron used for migrations afterward.
 
 ### Before the first push
 

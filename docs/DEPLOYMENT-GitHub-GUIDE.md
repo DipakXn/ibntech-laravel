@@ -767,6 +767,8 @@ Use `.env.example` as the key list. Set values on the server. Do not copy this t
 | `APP_URL` | `https://dev.ibntech.com` | `https://ibntech.com` |
 | `APP_KEY` | already on that server | already on that server; not shared |
 | `DB_*` | staging database | production database |
+| `SESSION_ENCRYPT` | `true` | `true` |
+| `SESSION_SECURE_COOKIE` | `true` | `true` |
 | `SESSION_DOMAIN` | `dev.ibntech.com` | `ibntech.com` |
 | `MEDIA_ROOT` | `/home/devtech/public_html/uploads` | `/home/ibntech/public_html/uploads` |
 | `MEDIA_URL` | `/uploads` | `/uploads` |
@@ -776,6 +778,8 @@ Use `.env.example` as the key list. Set values on the server. Do not copy this t
 | `RECAPTCHA_SITE_KEY` / `RECAPTCHA_SECRET_KEY` | keys registered for `dev.ibntech.com` | keys registered for `ibntech.com` |
 
 `CACHE_STORE=database`, `SESSION_DRIVER=database`, and `QUEUE_CONNECTION=database` match the application defaults. Changing them requires the matching tables or services and a Linux `cms:optimize` afterward.
+
+For `SESSION_ENCRYPT` and `SESSION_SECURE_COOKIE` on HTTPS servers, and why local HTTP must leave secure cookies off, see [PRODUCTION_DEPLOYMENT.md §3 — Session security](PRODUCTION_DEPLOYMENT.md#session-security-local-vs-https-servers).
 
 After any `.env` edit:
 

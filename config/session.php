@@ -45,6 +45,9 @@ return [
     | should be encrypted before it's stored. All encryption is performed
     | automatically by Laravel and you may use the session like normal.
     |
+    | Local HTTP: SESSION_ENCRYPT=false. HTTPS staging/production: true.
+    | See docs/PRODUCTION_DEPLOYMENT.md §3 (Session security).
+    |
     */
 
     'encrypt' => env('SESSION_ENCRYPT', false),
@@ -166,6 +169,9 @@ return [
     | By setting this option to true, session cookies will only be sent back
     | to the server if the browser has a HTTPS connection. This will keep
     | the cookie from being sent to you when it can't be done securely.
+    |
+    | Local HTTP: leave SESSION_SECURE_COOKIE unset or false. HTTPS servers: true.
+    | See docs/PRODUCTION_DEPLOYMENT.md §3 (Session security).
     |
     */
 

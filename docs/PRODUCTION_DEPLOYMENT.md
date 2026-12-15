@@ -173,6 +173,7 @@ DB_PASSWORD=SecureProductionPassword123!
 SESSION_DRIVER=database
 SESSION_LIFETIME=120
 SESSION_ENCRYPT=true
+SESSION_SECURE_COOKIE=true
 SESSION_PATH=/
 SESSION_DOMAIN=ibntech.com
 
@@ -211,6 +212,38 @@ RECAPTCHA_SECRET_KEY=6Lxxxxxx_YOUR_PRODUCTION_SECRET_KEY
 # Vite App Name
 VITE_APP_NAME="${APP_NAME}"
 ```
+
+### Session security (local vs HTTPS servers)
+
+Filament admin authentication uses Laravel’s session cookie. With the default `SESSION_DRIVER=database`, session payloads live in the `sessions` table. On HTTPS staging and production, encrypt that data at rest and mark the session cookie `Secure` so the session ID is not sent over cleartext HTTP.
+
+**Recommended values**
+
+| Environment | `APP_URL` | `SESSION_ENCRYPT` | `SESSION_SECURE_COOKIE` | `SESSION_DOMAIN` |
+|---|---|---|---|---|
+| Local | `http://…` | `false` (`.env.example` default) | unset or `false` | unset / `null` |
+| Staging | `https://dev.ibntech.com` | `true` | `true` | e.g. `dev.ibntech.com` |
+| Production | `https://ibntech.com` | `true` | `true` | e.g. `ibntech.com` |
+
+[`config/session.php`](../config/session.php) maps these variables. `SESSION_HTTP_ONLY` defaults to `true` and `SESSION_SAME_SITE` defaults to `lax`; you normally do not need to change them for the admin panel.
+
+**Local HTTP development** — Keep `SESSION_ENCRYPT=false` and leave `SESSION_SECURE_COOKIE` unset (or `false`) when `APP_URL` uses `http://`, as in `.env.example`. Browsers do not send `Secure` cookies on plain HTTP. If you set `SESSION_SECURE_COOKIE=true` locally while browsing over HTTP (`php artisan serve`, XAMPP, and similar), the session never sticks and `/admin` login loops.
+
+**Staging and production (HTTPS)** — Set `SESSION_ENCRYPT=true` so Laravel encrypts serialized session data before writing to storage (requires a stable `APP_KEY`). Set `SESSION_SECURE_COOKIE=true` so the session cookie includes the `Secure` attribute. This flag is explicit: it does not follow `APP_URL` automatically.
+
+**Cloudflare** — When Cloudflare proxy trust is enabled, [`AppServiceProvider`](../app/Providers/AppServiceProvider.php) honors forwarded protocol headers for URL generation. That does not replace `SESSION_SECURE_COOKIE=true` on HTTPS deployments.
+
+**After changing session variables** on a server:
+
+```bash
+php artisan optimize:clear
+php artisan cms:optimize
+```
+
+**Verification** — Sign in at `/admin`. In browser devtools → Application → Cookies, confirm the `{app}-session` cookie shows **Secure** and **HttpOnly** on staging and production, and that you remain signed in after navigation.
+
+> [!NOTE]
+> Edit session variables only in each server’s `.env`. Do not copy production `.env` into Git, and do not overwrite live environment files from this repository.
 
 ### Media PATH `.env` Setup by Environment
 
@@ -656,6 +689,10 @@ APP_DEBUG=false
 APP_URL=https://dev.ibntech.com
 DB_DATABASE=cpaneluser_ibn_stg
 
+SESSION_ENCRYPT=true
+SESSION_SECURE_COOKIE=true
+SESSION_DOMAIN=dev.ibntech.com
+
 MEDIA_DISK=media
 MEDIA_ROOT=/home/devtech/public_html/uploads
 MEDIA_URL=/uploads
@@ -671,9 +708,10 @@ RECAPTCHA_SITE_KEY=...
 RECAPTCHA_SECRET_KEY=...
 ```
 
-4. **Prevent Search Engine Indexing**: In Website Settings / SEO defaults for staging, set robots to `noindex, nofollow` (and ensure staging `robots.txt` disallows crawling) to avoid duplicate-content penalties.
-5. **Path bootstrapping**: `public/bootstrap-path.php` already maps `dev.ibntech.com` to `/home/devtech/ibntech-core` and `ibntech.com` / `www.ibntech.com` to `/home/ibntech/ibntech-core`. Do not point it at `ibntech-staging`.
-6. **Admin uploads**: the Cloudflare zone for `ibntech.com` also covers `dev.ibntech.com`. Filament uploads need the WAF skip in [Issue 10](#issue-10-admin-file-upload-returns-403-cloudflare-owasp), PHP limits of `upload_max_filesize = 12M` and `post_max_size = 16M` ([Issue 12](#issue-12-pdf-or-large-file-upload-returns-422)), and the absolute `MEDIA_ROOT` above so previews are not 404 ([Issue 11](#issue-11-upload-succeeds-but-the-preview-url-returns-404)).
+4. **Session security**: Staging is served over HTTPS. Use the same `SESSION_ENCRYPT=true` and `SESSION_SECURE_COOKIE=true` as production, with `SESSION_DOMAIN=dev.ibntech.com` and `APP_URL=https://dev.ibntech.com`. See [Session security (local vs HTTPS servers)](#session-security-local-vs-https-servers).
+5. **Prevent Search Engine Indexing**: In Website Settings / SEO defaults for staging, set robots to `noindex, nofollow` (and ensure staging `robots.txt` disallows crawling) to avoid duplicate-content penalties.
+6. **Path bootstrapping**: `public/bootstrap-path.php` already maps `dev.ibntech.com` to `/home/devtech/ibntech-core` and `ibntech.com` / `www.ibntech.com` to `/home/ibntech/ibntech-core`. Do not point it at `ibntech-staging`.
+7. **Admin uploads**: the Cloudflare zone for `ibntech.com` also covers `dev.ibntech.com`. Filament uploads need the WAF skip in [Issue 10](#issue-10-admin-file-upload-returns-403-cloudflare-owasp), PHP limits of `upload_max_filesize = 12M` and `post_max_size = 16M` ([Issue 12](#issue-12-pdf-or-large-file-upload-returns-422)), and the absolute `MEDIA_ROOT` above so previews are not 404 ([Issue 11](#issue-11-upload-succeeds-but-the-preview-url-returns-404)).
 
 ---
 
@@ -798,6 +836,7 @@ Complete this verification protocol immediately following every production relea
 - [ ] `.env` is not web-accessible. It lives in `ibntech-core/`, not in `public_html/`.
 - [ ] Default seeder passwords changed.
 - [ ] Production reCAPTCHA keys are hostname-correct.
+- [ ] On HTTPS staging and production: `SESSION_ENCRYPT=true` and `SESSION_SECURE_COOKIE=true` (see [Session security](#session-security-local-vs-https-servers)).
 
 ---
 
@@ -1033,6 +1072,20 @@ post_max_size = 16M
 ```
 
 `post_max_size` must be larger than `upload_max_filesize`. Upload the same PDF again. The `upload-file` response should be **200** JSON. The 422 **Response** body confirms the cause when it says `The files.0 failed to upload.`
+
+---
+
+### Issue 13: Filament admin login loops or session does not persist
+
+**Symptom**: `/admin` accepts credentials then returns to the login screen, or every click signs you out. Locally, the same `.env` may have worked on HTTPS but fails on `http://localhost`.
+
+**Root Cause** (check in order):
+
+1. **`SESSION_SECURE_COOKIE=true` while using HTTP** — Browsers withhold `Secure` cookies on cleartext sites. Use `false` or omit the variable for local HTTP; use `true` only when users reach the site over HTTPS.
+2. **Missing `sessions` table** — Run `php artisan migrate` so the database session driver can store rows.
+3. **Missing or rotated `APP_KEY`** — Required when `SESSION_ENCRYPT=true`. Run `php artisan key:generate` only on a new environment; rotating production `APP_KEY` invalidates existing encrypted data and sessions.
+
+**Solution**: Match session variables to the environment table in [Session security (local vs HTTPS servers)](#session-security-local-vs-https-servers). After `.env` changes, run `php artisan optimize:clear` and `php artisan cms:optimize`. Confirm the session cookie in devtools (Secure on HTTPS servers, not required on local HTTP).
 
 ---
 

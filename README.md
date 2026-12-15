@@ -173,7 +173,7 @@ app/
 ├── Helpers/
 │   └── TemplateHelper.php             # Auto-discovers blade templates per directory
 ├── Http/
-│   ├── Controllers/                   # Thin controllers (12 total)
+│   ├── Controllers/                   # Thin controllers (11 total)
 │   │   ├── BlogController.php
 │   │   ├── ArticleController.php
 │   │   ├── CaseStudyController.php
@@ -184,7 +184,6 @@ app/
 │   │   ├── LandingPageController.php
 │   │   ├── NewsletterController.php
 │   │   ├── PageController.php
-│   │   ├── ContactController.php
 │   │   └── ...
 │   ├── Middleware/
 │   │   └── EnsureTrailingSlash.php    # 301 redirect for trailing-slash consistency

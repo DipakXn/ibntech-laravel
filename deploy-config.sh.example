@@ -48,10 +48,16 @@
 #   bootstrap/cache/*.php
 # Do not put secrets from .env into this file.
 #
-# Database migrations are not part of deploy.sh. After an approved deploy,
-# run migrate.sh from the Git clone:
+# Database migrations are not part of deploy.sh. After deploy, DB backup, and verify:
+#
+# cPanel cron (typical; one-time job, then delete cron). Always use --force in cron.
+#   staging:    cd /home/devtech/ibntech-core && $PHP_BIN artisan migrate --force >> /home/devtech/laravel-migration.log 2>&1
+#   production: cd /home/ibntech/ibntech-core && $PHP_BIN artisan migrate --force >> /home/ibntech/laravel-migration.log 2>&1
+#
+# SSH from the Git clone:
 #   staging:    /bin/bash ./migrate.sh --approve
 #   production: /bin/bash ./migrate.sh --approve --production
+#
 # Optional override for the migrate lock file (default: migrate.lock beside deploy.lock):
 # MIGRATE_LOCK_FILE="/home/devtech/deploy-configs/staging/migrate.lock"
 

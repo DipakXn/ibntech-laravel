@@ -508,7 +508,9 @@ A relative `MEDIA_ROOT` is resolved from the Laravel base path. On cPanel that w
 php artisan migrate
 ```
 
-Do not run `migrate:fresh`, `migrate:refresh`, `migrate:reset`, or `db:wipe` against a database that already has CMS content. Staging and production migrations are a separate step after code deploy, and `deploy.sh` does not run them.
+Do not run `migrate:fresh`, `migrate:refresh`, `migrate:reset`, or `db:wipe` against a database that already has CMS content. Staging and production migrations are a **separate step after** Git/cPanel code deploy; `deploy.sh` does not run them.
+
+On the server, typical flow: deploy → verify → DB backup → **one-time cPanel cron** from `ibntech-core` with `artisan migrate --force` (log: `laravel-migration.log`), or SSH `./migrate.sh --approve` / `--approve --production`. See [`docs/DEPLOYMENT-GitHub-GUIDE.md`](docs/DEPLOYMENT-GitHub-GUIDE.md) §21.
 
 ### Migration History
 
@@ -1046,7 +1048,14 @@ It does not copy, overwrite, or delete:
 - `public/robots.txt` (the CMS writes `ibntech-core/public/robots.txt`; Apache serves `public_html/robots.txt`)
 - `bootstrap/cache/*.php`
 
-Do not run `config:cache` or `cms:optimize` on Windows before pushing. A Windows `bootstrap/cache/config.php` breaks Linux. The script rebuilds those caches on the server, runs `composer install` with `--no-scripts`, then `package:discover` (and again after `optimize:clear`). It does not run migrations. After deploy and database backup, run `/bin/bash ./migrate.sh --approve` on staging or `./migrate.sh --approve --production` on production when the release includes new migrations. Remove any one-time cron used for migrations afterward.
+Do not run `config:cache` or `cms:optimize` on Windows before pushing. A Windows `bootstrap/cache/config.php` breaks Linux. The script rebuilds those caches on the server, runs `composer install` with `--no-scripts`, then `package:discover` (and again after `optimize:clear`). It does not run migrations.
+
+After deploy, database backup, and verification, apply migrations only when the release includes new migration files:
+
+- **cPanel cron (no SSH):** `cd /home/devtech/ibntech-core && /usr/local/bin/ea-php84 artisan migrate --force >> /home/devtech/laravel-migration.log 2>&1` (production: `/home/ibntech/...`). Delete the cron after the log shows success.
+- **SSH:** `/bin/bash ./migrate.sh --approve` (staging) or `--approve --production` (production) from the Git clone.
+
+Details: [`docs/DEPLOYMENT-GitHub-GUIDE.md`](docs/DEPLOYMENT-GitHub-GUIDE.md) §21.
 
 ### Before the first push
 

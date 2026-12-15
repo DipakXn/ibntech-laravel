@@ -1017,57 +1017,104 @@ Also confirm:
 
 Code deployment is not a database migration.
 
-The deploy script must not execute `php artisan migrate`. Run migrations only when the release contains new files under `database/migrations/`, and only after the code deploy for that environment has succeeded and the site is up.
+`deploy.sh` and `.cpanel.yml` must never execute `php artisan migrate`. Run migrations only when the release contains new files under `database/migrations/`, and only after the code deploy for that environment has succeeded and the site is up.
 
-Order:
+### Order (every release that adds migrations)
 
-1. Deploy the code.
-2. Verify the deployment.
-3. Back up that environment's database.
-4. Check migration status.
-5. Run the migration manually against that environment.
-6. Verify the application again.
+1. Deploy the code (cPanel **Deploy HEAD** → `deploy.sh`).
+2. Verify the deployment ([Post-deployment checks](#20-post-deployment-checks)).
+3. Back up that environment's database (cPanel backup or dump). Code deploy does not back up the database.
+4. Check migration status (cron or SSH — below).
+5. Run `migrate --force` for **that environment only**.
+6. Verify the application again. Rebuild caches if needed (see end of this section).
+7. **Disable or delete** a one-time migration cron so it does not keep running on a schedule.
 
-On SSH, run `migrate.sh` from the Git clone (same directory as `deploy.sh`). It is not in `.cpanel.yml`. Without `--approve` it refuses to run. Production requires `--approve --production`.
+Migrate **staging first**, verify, then migrate **production**. Do not point staging commands at `/home/ibntech/ibntech-core` or production commands at `/home/devtech/ibntech-core`.
 
-On shared hosting without SSH, the cron-job method in [Appendix A.8](#a8--site-returned-http-500-after-deploy-missing-database-table) is the most reliable way to run migrations. Always delete the cron job after the migration log shows success.
+### Method A — cPanel Cron Job (typical; no SSH)
 
-Staging (from the repository clone on the server):
+Run Artisan from the Laravel core (`APP_DIR`), not from the Git clone. Use the same PHP binary as `PHP_BIN` in `deploy-config.sh` (on these hosts that is usually `/usr/local/bin/ea-php84`).
+
+**Always include `--force`.** Cron is non-interactive. Without `--force`, `APP_ENV=production` or `staging` may refuse to migrate.
+
+**Staging** — add a **one-time** cron job (for example **Once Per Minute**), then **delete it** after `laravel-migration.log` shows success:
+
+```bash
+cd /home/devtech/ibntech-core && /usr/local/bin/ea-php84 artisan migrate:status >> /home/devtech/laravel-migration.log 2>&1 && /usr/local/bin/ea-php84 artisan migrate --force >> /home/devtech/laravel-migration.log 2>&1
+```
+
+Minimal variant (migrate only, after you have already checked status elsewhere):
+
+```bash
+cd /home/devtech/ibntech-core && /usr/local/bin/ea-php84 artisan migrate --force >> /home/devtech/laravel-migration.log 2>&1
+```
+
+**Production** — only after staging migration is verified and production database is backed up. Same pattern, production account paths:
+
+```bash
+cd /home/ibntech/ibntech-core && /usr/local/bin/ea-php84 artisan migrate:status >> /home/ibntech/laravel-migration.log 2>&1 && /usr/local/bin/ea-php84 artisan migrate --force >> /home/ibntech/laravel-migration.log 2>&1
+```
+
+```bash
+cd /home/ibntech/ibntech-core && /usr/local/bin/ea-php84 artisan migrate --force >> /home/ibntech/laravel-migration.log 2>&1
+```
+
+| Rule | Why |
+|------|-----|
+| Run from `ibntech-core` | That directory holds `artisan` and `.env` for the live app |
+| Use `--force` | Required for non-`local` `APP_ENV` in cron/CI |
+| One-time cron | A job left on `* * * * *` runs migrate every minute — disable it after success |
+| Read the log | Confirm `Nothing to migrate` or that expected migrations ran |
+| Not in `.cpanel.yml` | Migrations are a deliberate post-deploy step |
+
+Optional: log under `deploy-logs/` instead (for example `migrate-staging.log`) if you prefer one directory for deploy and migrate output.
+
+See [Appendix A.8](#a8--site-returned-http-500-after-deploy-missing-database-table) when the site returns HTTP 500 after deploy because tables are missing.
+
+### Method B — SSH: `migrate.sh` (Git clone)
+
+When SSH is available, run from the repository clone (same folder as `deploy.sh`). Not in `.cpanel.yml`. Without `--approve` the script refuses. Production requires `--approve --production`.
+
+**Staging:**
 
 ```bash
 cd /home/devtech/repositories/ibntech-laravel
 /bin/bash ./migrate.sh --approve
 ```
 
-Production, only after the staging migration has been verified:
+**Production** (after staging is verified):
 
 ```bash
 cd /home/ibntech/repositories/ibntech-laravel   # TO VERIFY ON SERVER
 /bin/bash ./migrate.sh --approve --production
 ```
 
-Manual artisan (same guards: status first, then `--force`):
+`migrate.sh` runs `migrate:status`, `migrate --force`, and `optimize:clear` + `cms:optimize`. Logs to `deploy-logs/migrate-*.log`.
+
+### Method C — SSH or cPanel Terminal (manual Artisan)
 
 ```bash
-cd /home/devtech/ibntech-core
-# PHP_BIN is TO VERIFY ON SERVER
-"$PHP_BIN" artisan migrate:status
-"$PHP_BIN" artisan migrate --force
+cd /home/devtech/ibntech-core   # production: /home/ibntech/ibntech-core
+/usr/local/bin/ea-php84 artisan migrate:status
+/usr/local/bin/ea-php84 artisan migrate --force
 ```
 
-`--force` is required because `APP_ENV` is not `local`. It is not permission to rebuild the database.
+Replace the PHP path with `PHP_BIN` from that account's `deploy-config.sh` if it differs.
 
-Run the status command first and read the pending list. It must match the migrations that were in the release. If it shows unexpected pending migrations, stop.
+### Safety
 
-Do not run destructive database commands. Do not point the staging command at the production core, or the production command at the staging core.
+`--force` skips the confirmation prompt only. It is **not** permission to run `migrate:fresh`, `migrate:refresh`, `migrate:reset`, or `db:wipe`.
+
+Read `migrate:status` before applying. Pending migrations must match the release. Unexpected pending migrations → stop and investigate.
 
 `php artisan db:seed --force` is a first-install action. Do not run it on a database that already has CMS content.
 
-After migrating, rebuild caches if the migration changed configuration assumptions:
+### After migrating (when not using `migrate.sh`)
 
 ```bash
-"$PHP_BIN" artisan optimize:clear
-"$PHP_BIN" artisan cms:optimize
+cd /home/devtech/ibntech-core   # production: /home/ibntech/ibntech-core
+/usr/local/bin/ea-php84 artisan optimize:clear
+/usr/local/bin/ea-php84 artisan cms:optimize
 ```
 
 ---
@@ -1277,7 +1324,7 @@ Expected behaviour is a lock refusal. Wait for the first log to finish. Do not d
 - [ ] `/home/ibntech/ibntech-core/.env` is still present and was not replaced.
 - [ ] `/home/ibntech/public_html/.htaccess` is still the production file and was not replaced.
 - [ ] Verification passed on `https://ibntech.com`.
-- [ ] Production migrations, if any, were a separate manual step after a production database backup.
+- [ ] Production migrations, if any, were a separate step after production DB backup (one-time cron with `migrate --force` to `laravel-migration.log`, or `migrate.sh --approve --production`; cron removed after success).
 
 ---
 
@@ -1462,26 +1509,27 @@ The exception came from `App\Services\Analytics\ExcludedIpMatcher::rules()`, cal
 
 **Way 1 — cPanel Cron Job (one-time)**
 
-Used on staging. No SSH and no route change. The job runs once and writes a log. Delete it as soon as that log shows the migration output.
+Standard fix when SSH is not used. Run from `APP_DIR` (`ibntech-core`). Full procedure: [Database migrations](#21-database-migrations) (Method A).
 
-In cPanel → Cron Jobs → Add New Cron Job:
+In cPanel → **Cron Jobs** → add a job with **Once Per Minute** only until the log shows success, then **delete the cron**.
 
-- Common Settings: `Once Per Minute (* * * * *)`. Delete the cron as soon as it has run.
-- Command (staging, PHP 8.4 EasyApache):
-
-```bash
-/usr/local/bin/ea-php84 /home/devtech/ibntech-core/artisan migrate --force >> /home/devtech/deploy-logs/migrate-staging.log 2>&1
-```
-
-- Command (production, same host layout, different account):
+**Staging:**
 
 ```bash
-/usr/local/bin/ea-php84 /home/ibntech/ibntech-core/artisan migrate --force >> /home/ibntech/deploy-logs/migrate-production.log 2>&1
+cd /home/devtech/ibntech-core && /usr/local/bin/ea-php84 artisan migrate:status >> /home/devtech/laravel-migration.log 2>&1 && /usr/local/bin/ea-php84 artisan migrate --force >> /home/devtech/laravel-migration.log 2>&1
 ```
 
-If `deploy-config.sh` records a different `PHP_BIN`, use that path instead of `/usr/local/bin/ea-php84`.
+**Production:**
 
-Do not leave the cron in place. A leftover job runs migrations every minute.
+```bash
+cd /home/ibntech/ibntech-core && /usr/local/bin/ea-php84 artisan migrate:status >> /home/ibntech/laravel-migration.log 2>&1 && /usr/local/bin/ea-php84 artisan migrate --force >> /home/ibntech/laravel-migration.log 2>&1
+```
+
+If `deploy-config.sh` records a different `PHP_BIN`, use that path instead of `/usr/local/bin/ea-php84`. Do **not** use `artisan migrate` without `--force` in cron.
+
+Do not leave the cron on a recurring schedule after migrations succeed. A leftover `* * * * *` job runs migrate every minute.
+
+Alternative log path: `>> /home/devtech/deploy-logs/migrate-staging.log 2>&1` (and the matching production path under `/home/ibntech/`).
 
 **Way 2 — Temporary secret web route**
 

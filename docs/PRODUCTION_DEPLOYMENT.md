@@ -1119,7 +1119,7 @@ php artisan down --secret="ibn-deploy-2026"
 - [ ] Upload updated core files to `/home/devtech/ibntech-core/` (preserve `.env` and `storage/`).
 - [ ] Upload updated Vite build to `public_html/build/`.
 - [ ] Confirm `bootstrap-path.php` maps staging to `/home/devtech/ibntech-core` and production to `/home/ibntech/ibntech-core`.
-- [ ] Execute database migrations (`php artisan migrate --force`).
+- [ ] If the release added migrations: run them **after** deploy verify and DB backup (`artisan migrate --force` via one-time cPanel cron from `ibntech-core`, log `laravel-migration.log`; not part of `deploy.sh`). See [DEPLOYMENT-GitHub-GUIDE.md §21](DEPLOYMENT-GitHub-GUIDE.md#21-database-migrations).
 - [ ] Execute media migration only if needed (`php artisan media:migrate-to-uploads-disk`).
 - [ ] Verify permissions (`775` on `storage`, `bootstrap/cache`, and writable `uploads`).
 - [ ] Clear any uploaded/stale cache, then rebuild on the server only (`php artisan optimize:clear`, then `php artisan cms:optimize`, `filament:optimize`).
@@ -1141,9 +1141,43 @@ php artisan down --secret="ibn-deploy-2026"
 
 ## 11. Future Updates, Maintenance & Backups
 
-### Updating Code on Production
+### Git deploy and database migrations (normal releases)
 
-To deploy incremental code updates:
+Day-to-day releases use Git and cPanel **Deploy HEAD**, which runs [`deploy.sh`](deploy.sh) via [`.cpanel.yml`](../.cpanel.yml). That script updates code, Composer dependencies, and Linux caches. It **does not** run database migrations.
+
+When a release adds files under `database/migrations/`:
+
+1. Deploy to **staging** and verify the site.
+2. Back up the **staging** database.
+3. Run migrations on staging (cPanel cron from `ibntech-core`, or SSH `migrate.sh`). See [DEPLOYMENT-GitHub-GUIDE.md §21](DEPLOYMENT-GitHub-GUIDE.md#21-database-migrations).
+4. Verify staging again, then deploy **production** and verify.
+5. Back up the **production** database.
+6. Run production migrations (separate cron or `migrate.sh --approve --production`).
+7. Remove or disable the migration cron after the log shows success.
+
+**Staging migration cron** (one-time job; use `--force`; delete cron after success):
+
+```bash
+cd /home/devtech/ibntech-core && /usr/local/bin/ea-php84 artisan migrate --force >> /home/devtech/laravel-migration.log 2>&1
+```
+
+**Production migration cron** (after staging is verified):
+
+```bash
+cd /home/ibntech/ibntech-core && /usr/local/bin/ea-php84 artisan migrate --force >> /home/ibntech/laravel-migration.log 2>&1
+```
+
+Log file: `/home/{account}/laravel-migration.log`. Prefer `migrate:status` in the same job or in Terminal before `--force` (examples in the GitHub guide).
+
+If you use cron for migrations and not `migrate.sh`, rebuild caches afterward:
+
+```bash
+cd /home/ibntech/ibntech-core && /usr/local/bin/ea-php84 artisan optimize:clear && /usr/local/bin/ea-php84 artisan cms:optimize
+```
+
+### Updating Code on Production (manual / legacy checklist)
+
+Automated Git deploy replaces most of this list. Use it for understanding or one-off manual work. Migrations remain a **separate** step after deploy (see above).
 
 ```bash
 cd /home/ibntech/ibntech-core
@@ -1152,14 +1186,11 @@ cd /home/ibntech/ibntech-core
 php artisan down --secret="ibn-maintenance-key"
 
 # 2. Upload updated files / pull git changes (preserve .env, storage/, and public uploads)
-# git pull origin main
+# Prefer: cPanel Deploy HEAD → deploy.sh
 
-# 3. Install production PHP deps if composer.lock changed
-# composer install --no-dev --optimize-autoloader
+# 3–4. Composer, assets: handled by deploy.sh on Git deploy
 
-# 4. Sync new public/build assets into the document root
-
-# 5. Run database migrations
+# 5. Run database migrations (separate step — cron or migrate.sh, not deploy.sh)
 php artisan migrate --force
 
 # 6. Clear and rebuild framework caches

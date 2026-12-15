@@ -3,6 +3,7 @@
 namespace App\Support\Health;
 
 use App\Models\HealthSignal;
+use App\Support\Users\AdministratorAccessAudit;
 use App\Services\MaintenanceMode as MaintenanceModeService;
 use App\Support\Logs\LaravelLogEntry;
 use App\Support\Logs\LaravelLogReader;
@@ -82,6 +83,7 @@ class WebsiteHealthChecker
             'queue' => fn (): HealthCheckResult => $this->queue(),
             'ssl' => fn (): HealthCheckResult => $this->ssl(),
             'environment' => fn (): HealthCheckResult => $this->environment(),
+            'administrator_access' => fn (): HealthCheckResult => $this->administratorAccess(),
             'recent_errors' => fn (): HealthCheckResult => $this->recentErrors(),
         ];
     }
@@ -377,6 +379,43 @@ class WebsiteHealthChecker
             $certificate->milliseconds,
             ['days_remaining' => (int) floor($days)],
         );
+    }
+
+    private function administratorAccess(): HealthCheckResult
+    {
+        $audit = app(AdministratorAccessAudit::class);
+        $issues = $audit->configurationIssues();
+        $legacyCount = count($audit->legacyEmails());
+        $legacyOnly = $audit->legacyOnlyAdministrators()->count();
+        $roleAdmins = $audit->roleAdministrators()->filter(fn ($user) => $user->isActiveAccount())->count();
+
+        $statuses = array_map(
+            fn (array $issue): string => $issue['severity'] === 'critical'
+                ? HealthCheckResult::CRITICAL
+                : HealthCheckResult::WARNING,
+            $issues,
+        );
+        $status = $statuses === [] ? HealthCheckResult::HEALTHY : $this->combine($statuses);
+
+        $summary = match (true) {
+            $status === HealthCheckResult::HEALTHY => 'Administrator access follows the role column. '.$roleAdmins.' active administrator role account(s).',
+            default => collect($issues)->pluck('message')->first() ?? 'Administrator configuration should be reviewed.',
+        };
+
+        if ($legacyCount > 0 && $status !== HealthCheckResult::CRITICAL) {
+            $summary .= ' '.$legacyCount.' legacy email(s) configured.';
+        }
+
+        if ($legacyOnly > 0) {
+            $summary .= ' '.$legacyOnly.' legacy-only administrator(s).';
+        }
+
+        return $this->result('administrator_access', $status, $summary, null, [
+            'legacy_email_count' => $legacyCount,
+            'legacy_only_administrator_count' => $legacyOnly,
+            'active_role_administrator_count' => $roleAdmins,
+            'issues' => $issues,
+        ]);
     }
 
     private function environment(): HealthCheckResult
@@ -715,6 +754,7 @@ class WebsiteHealthChecker
             'queue' => 'Queue',
             'ssl' => 'SSL certificate',
             'environment' => 'Environment',
+            'administrator_access' => 'Administrator access',
             'recent_errors' => 'Recent errors',
             default => 'Check',
         };

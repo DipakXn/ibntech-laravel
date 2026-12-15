@@ -569,6 +569,8 @@ php artisan db:seed --force
 > **Change these passwords immediately** after first login at `/ibn-tech-cms-login`. Prefer creating production users with real emails before go-live and deactivating or deleting demo accounts.
 >
 > Seeding does not overwrite an existing user's password or role. On a new production database, set `SEED_ADMIN_PASSWORD` before `db:seed`. Leave `CMS_LEGACY_SUPER_ADMIN_EMAILS` empty so administrator access comes only from the role column. The local default password `password` is not used outside the local environment.
+>
+> Before go-live (and after any change to administrator env vars), run `php artisan cms:audit-administrators --strict`. If legacy-only administrators appear, run `php artisan cms:promote-legacy-administrators --execute`, then clear `CMS_LEGACY_SUPER_ADMIN_EMAILS`, run `php artisan config:cache`, and audit again.
 
 > [!TIP]
 > On an existing production database that already has content, run **only** `php artisan migrate --force`. Do **not** re-seed `CmsDemoSeeder` unless you intentionally want demo content.

@@ -48,6 +48,34 @@ class UsersTable
                         User::ROLE_AUTHOR => 'info',
                         default => 'gray',
                     }),
+                TextColumn::make('effective_administrator')
+                    ->label('Effective access')
+                    ->state(function (User $record): ?string {
+                        $roleIsAdmin = $record->role === User::ROLE_ADMINISTRATOR;
+                        $effectiveAdmin = $record->isAdministrator();
+
+                        if ($effectiveAdmin && ! $roleIsAdmin) {
+                            return 'Administrator (legacy email)';
+                        }
+
+                        if ($effectiveAdmin) {
+                            return null;
+                        }
+
+                        if ($roleIsAdmin && ! $record->isActiveAccount()) {
+                            return 'Inactive';
+                        }
+
+                        return null;
+                    })
+                    ->badge()
+                    ->color(fn (?string $state): string => match ($state) {
+                        'Administrator (legacy email)' => 'warning',
+                        'Inactive' => 'gray',
+                        default => 'gray',
+                    })
+                    ->placeholder('—')
+                    ->toggleable(),
                 IconColumn::make('is_active')
                     ->label('Active')
                     ->boolean()

@@ -41,7 +41,7 @@ The **Audit history** tab records creates, updates, password changes, invitation
 ## Access notes
 
 - Both roles can sign in while the account is active. Authors never receive this User Guide or other administrator navigation.
-- Administrator access comes from the role on the user record. A break-glass mailbox list can be set with `CMS_LEGACY_SUPER_ADMIN_EMAILS`. Leave that empty in production.
+- Administrator access comes from the role on the user record. A break-glass mailbox list can be set with `CMS_LEGACY_SUPER_ADMIN_EMAILS`. Leave that empty in production. The **Effective access** column flags accounts that are administrators only because of that list.
 - There is no self-service registration and no two-factor prompt. To revoke access, deactivate the account or delete it. You cannot delete the account you are currently signed in with.
 - Deleting a user does not delete the audit row. The history keeps the email address.
 

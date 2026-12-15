@@ -47,6 +47,7 @@ use App\Support\Health\StreamTlsCertificateProbe;
 use App\Support\Health\TlsCertificateProbe;
 use App\Support\Mail\SmtpExceptionSanitizer;
 use App\Support\MediaLibrary\LegacyMediaColumns;
+use App\Support\Users\AdministratorAccessAudit;
 use App\Support\Users\PasswordPolicy;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Illuminate\Auth\Events\Login;
@@ -102,6 +103,7 @@ class AppServiceProvider extends ServiceProvider
     {
         PasswordPolicy::register();
         LegacyMediaColumns::register();
+        $this->warnLegacyAdministratorConfiguration();
 
         $this->trustCloudflareProxies();
         $this->registerContentSlugRedirectObservers();
@@ -270,6 +272,27 @@ class AppServiceProvider extends ServiceProvider
      * Trust only Cloudflare's published ranges, and only after config is loaded.
      * The middleware callback in bootstrap/app.php runs before config exists.
      */
+    private function warnLegacyAdministratorConfiguration(): void
+    {
+        if ($this->app->runningUnitTests()) {
+            return;
+        }
+
+        try {
+            $audit = app(AdministratorAccessAudit::class);
+        } catch (\Throwable) {
+            return;
+        }
+
+        $legacy = $audit->legacyEmails();
+
+        if ($this->app->environment('production') && $legacy !== []) {
+            Log::warning('CMS_LEGACY_SUPER_ADMIN_EMAILS is non-empty in production. Administrator access bypasses the users.role column.', [
+                'legacy_email_count' => count($legacy),
+            ]);
+        }
+    }
+
     private function trustCloudflareProxies(): void
     {
         if (! CloudflareProxies::enabled()) {

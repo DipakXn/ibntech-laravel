@@ -39,7 +39,7 @@ The public-site toolbar follows the same rules. An author does not get administr
 
 ## Special case
 
-Administrator access is the `administrator` role on an active account. `CMS_LEGACY_SUPER_ADMIN_EMAILS` can list extra mailboxes that stay administrators even when the role says Author. That list is empty unless the environment sets it. Local development, when the variable is omitted, still treats `admin@example.com` as an administrator so the seeded local account keeps its previous access. Do not rely on that mailbox in production.
+Administrator access is the `administrator` role on an active account. `CMS_LEGACY_SUPER_ADMIN_EMAILS` can list extra mailboxes that stay administrators even when the role says Author. Leave that list empty in production. Local development sets it in `.env` when the seeded `admin@example.com` account should stay an administrator without changing the role column. The Users list shows **Effective access** when legacy email bypass differs from the stored role.
 
 ## Changing access
 

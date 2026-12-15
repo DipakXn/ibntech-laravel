@@ -35,4 +35,4 @@ Sessions use the database driver. The default lifetime is 120 minutes (`SESSION_
 - Confirm the account exists and the email is spelled the same way as in Users.
 - Authors can sign in, but they will not see this guide or other administrator screens.
 - An inactive account cannot sign in, even when the email and password are correct.
-- Production administrator access follows the role stored on the user. Do not reuse `admin@example.com` for an author account in local development, because that mailbox stays an administrator there unless `CMS_LEGACY_SUPER_ADMIN_EMAILS` is set.
+- Production administrator access follows the role stored on the user. In local development, `CMS_LEGACY_SUPER_ADMIN_EMAILS` in `.env` can keep `admin@example.com` as an administrator even when the role column says Author. Do not reuse that mailbox for a non-admin account while it remains on that list.

@@ -380,6 +380,7 @@ class WebsiteHealthCheckerTest extends TestCase
             'queue',
             'ssl',
             'environment',
+            'administrator_access',
             'recent_errors',
         ], $names);
 

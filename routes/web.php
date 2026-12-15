@@ -6,6 +6,7 @@ use App\Http\Controllers\BlogController;
 use App\Http\Controllers\CaseStudyController;
 use App\Http\Controllers\CmsPreviewController;
 use App\Http\Controllers\CookieConsentMetricController;
+use App\Http\Middleware\EnsureCookieConsentMetricsRequest;
 use App\Http\Controllers\EbookController;
 use App\Http\Controllers\IndustryController;
 use App\Http\Controllers\LandingPageController;
@@ -32,7 +33,7 @@ Route::get('/{file}', [SitemapController::class, 'show'])
     ->name('sitemap.show');
 
 Route::post('/cookie-consent', [CookieConsentMetricController::class, 'store'])
-    ->middleware('throttle:12,1')
+    ->middleware(['throttle:12,1', EnsureCookieConsentMetricsRequest::class])
     ->name('cookie-consent.metrics');
 
 Route::get('/', [PageController::class, 'home'])->name('home');

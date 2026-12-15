@@ -16,6 +16,7 @@ final class CookieConsentRepository
     public function __construct(
         private readonly WebsiteSettingService $websiteSettings,
         private readonly JurisdictionResolver $jurisdictions,
+        private readonly CookieConsentMetricsToken $metricsToken,
     ) {}
 
     public function forget(): void
@@ -39,6 +40,7 @@ final class CookieConsentRepository
             'lifetimeDays' => $snapshot['lifetime_days'],
             'mode' => $this->jurisdictions->publicMode(),
             'metricsUrl' => route('cookie-consent.metrics'),
+            'metricsToken' => $this->metricsToken->forConfigVersion($snapshot['config_version']),
             'banner' => $snapshot['banner'],
             'categories' => $snapshot['categories'],
             'integrations' => $snapshot['integrations'],

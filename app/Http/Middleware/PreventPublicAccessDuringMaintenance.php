@@ -5,11 +5,12 @@ namespace App\Http\Middleware;
 use App\Models\User;
 use App\Services\MaintenanceMode;
 use App\Support\Maintenance\MaintenanceGuestLivewireAccess;
+use App\Support\Maintenance\MaintenanceModeBypassCookie;
 use App\Support\Maintenance\MaintenanceRouteExclusions;
 use Closure;
 use Filament\Facades\Filament;
-use Illuminate\Foundation\Http\MaintenanceModeBypassCookie;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cookie;
 use Livewire\Mechanisms\HandleRequests\EndpointResolver;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -20,7 +21,15 @@ class PreventPublicAccessDuringMaintenance
         $maintenance = app(MaintenanceMode::class);
 
         if (! $maintenance->enabled()) {
-            return $next($request);
+            $response = $next($request);
+
+            if ($request->cookie('laravel_maintenance') !== null) {
+                return $response->withCookie(
+                    Cookie::forget('laravel_maintenance')
+                );
+            }
+
+            return $response;
         }
 
         if (MaintenanceRouteExclusions::matches($request)) {

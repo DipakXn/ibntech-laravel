@@ -5,7 +5,7 @@ namespace App\Listeners;
 use App\Models\User;
 use App\Services\MaintenanceMode;
 use Illuminate\Auth\Events\Login;
-use Illuminate\Foundation\Http\MaintenanceModeBypassCookie;
+use App\Support\Maintenance\MaintenanceModeBypassCookie;
 use Illuminate\Support\Facades\Cookie;
 
 class QueueMaintenanceBypassCookieForAdministrator

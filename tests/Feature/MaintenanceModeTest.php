@@ -13,8 +13,9 @@ use App\Services\MaintenanceMode;
 use App\Services\WebsiteSettingService;
 use Filament\Actions\Action;
 use Illuminate\Auth\Events\Login as LoginEvent;
-use Illuminate\Foundation\Http\MaintenanceModeBypassCookie;
+use App\Support\Maintenance\MaintenanceModeBypassCookie;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Livewire\Livewire;
 use Livewire\Mechanisms\HandleRequests\EndpointResolver;
@@ -29,6 +30,13 @@ class MaintenanceModeTest extends TestCase
         parent::setUp();
 
         $this->withoutVite();
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+
+        parent::tearDown();
     }
 
     public function test_guests_cannot_open_maintenance_mode_settings(): void
@@ -172,6 +180,140 @@ class MaintenanceModeTest extends TestCase
             ->assertOk()
             ->assertSee('site-ibn-header', false)
             ->assertDontSee('We\'ll Be Back Soon!', false);
+    }
+
+    public function test_bypass_cookie_rejects_payload_after_one_hour(): void
+    {
+        $this->homePage();
+        app(MaintenanceMode::class)->set(true, $this->administrator());
+        $secret = app(MaintenanceMode::class)->bypassSecret();
+        $this->assertIsString($secret);
+
+        Carbon::setTestNow(now());
+
+        $cookie = MaintenanceModeBypassCookie::create($secret);
+
+        Carbon::setTestNow(now()->addMinutes(MaintenanceMode::BYPASS_COOKIE_TTL_MINUTES + 1));
+
+        $this->withCookie($cookie->getName(), $cookie->getValue())
+            ->get('/')
+            ->assertServiceUnavailable()
+            ->assertSee('We\'ll Be Back Soon!', false);
+    }
+
+    public function test_bypass_cookie_honors_one_hour_ttl_while_valid(): void
+    {
+        $this->homePage();
+        app(MaintenanceMode::class)->set(true, $this->administrator());
+        $secret = app(MaintenanceMode::class)->bypassSecret();
+        $this->assertIsString($secret);
+
+        Carbon::setTestNow(now());
+
+        $cookie = MaintenanceModeBypassCookie::create($secret);
+
+        Carbon::setTestNow(now()->addMinutes(MaintenanceMode::BYPASS_COOKIE_TTL_MINUTES - 1));
+
+        $this->withCookie($cookie->getName(), $cookie->getValue())
+            ->get('/')
+            ->assertOk()
+            ->assertSee('site-ibn-header', false)
+            ->assertDontSee('We\'ll Be Back Soon!', false);
+    }
+
+    public function test_bypass_cookie_from_previous_maintenance_is_rejected_after_disable_and_re_enable(): void
+    {
+        $this->homePage();
+        $admin = $this->administrator();
+        $maintenance = app(MaintenanceMode::class);
+
+        $maintenance->set(true, $admin);
+        $firstSecret = $maintenance->bypassSecret();
+        $this->assertIsString($firstSecret);
+
+        $cookie = MaintenanceModeBypassCookie::create($firstSecret);
+
+        $maintenance->set(false, $admin);
+        $maintenance->set(true, $admin);
+        $secondSecret = $maintenance->bypassSecret();
+        $this->assertIsString($secondSecret);
+        $this->assertNotSame($firstSecret, $secondSecret);
+
+        $this->withCookie($cookie->getName(), $cookie->getValue())
+            ->get('/')
+            ->assertServiceUnavailable()
+            ->assertSee('We\'ll Be Back Soon!', false);
+    }
+
+    public function test_bypass_cookie_rejects_wrong_secret(): void
+    {
+        $this->homePage();
+        app(MaintenanceMode::class)->set(true, $this->administrator());
+
+        $cookie = MaintenanceModeBypassCookie::create('wrong-secret-key');
+
+        $this->withCookie($cookie->getName(), $cookie->getValue())
+            ->get('/')
+            ->assertServiceUnavailable()
+            ->assertSee('We\'ll Be Back Soon!', false);
+    }
+
+    public function test_disabling_maintenance_queues_forget_bypass_cookie(): void
+    {
+        $admin = $this->administrator();
+        app(MaintenanceMode::class)->set(true, $admin);
+        $this->actingAs($admin);
+
+        Livewire::test(MaintenanceModePage::class)
+            ->set('data.maintenance_enabled', false)
+            ->call('save')
+            ->assertNotified('Maintenance mode disabled');
+
+        $response = $this->get('/');
+        $forgottenCookie = $response->getCookie('laravel_maintenance');
+
+        $this->assertNotNull($forgottenCookie);
+        $this->assertTrue($forgottenCookie->getExpiresTime() <= time());
+    }
+
+    public function test_secret_url_does_not_set_cookie_when_maintenance_disabled(): void
+    {
+        $this->homePage();
+        $admin = $this->administrator();
+        $maintenance = app(MaintenanceMode::class);
+
+        $maintenance->set(true, $admin);
+        $secret = $maintenance->bypassSecret();
+        $this->assertIsString($secret);
+
+        $maintenance->set(false, $admin);
+
+        $this->followingRedirects()
+            ->get('/'.$secret)
+            ->assertCookieMissing('laravel_maintenance')
+            ->assertNotFound();
+    }
+
+    public function test_stale_bypass_cookie_is_cleared_when_maintenance_is_disabled(): void
+    {
+        $this->homePage();
+        $admin = $this->administrator();
+        $maintenance = app(MaintenanceMode::class);
+
+        $maintenance->set(true, $admin);
+        $secret = $maintenance->bypassSecret();
+        $this->assertIsString($secret);
+
+        $cookie = MaintenanceModeBypassCookie::create($secret);
+        $maintenance->set(false, $admin);
+
+        $response = $this->withCookie($cookie->getName(), $cookie->getValue())
+            ->get('/')
+            ->assertOk();
+
+        $forgottenCookie = $response->getCookie('laravel_maintenance');
+        $this->assertNotNull($forgottenCookie);
+        $this->assertTrue($forgottenCookie->getExpiresTime() <= time());
     }
 
     public function test_administrator_login_queues_bypass_cookie_while_maintenance_is_active(): void

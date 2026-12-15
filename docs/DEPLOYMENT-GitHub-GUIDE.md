@@ -922,7 +922,7 @@ A secret bypass is optional and lives in `MAINTENANCE_SECRET` on that server. Do
 
 ### CMS maintenance (Filament **Maintenance Mode**)
 
-Editors can take the **public** site offline from **Administration → Maintenance Mode** without running Artisan. That flag lives in `website_settings.maintenance_enabled` (and a random `maintenance_bypass_secret` while enabled). Public `web` routes return the CMS maintenance Blade view (503) unless the visitor is a signed-in administrator, holds a valid `laravel_maintenance` cookie, or uses the emergency bypass URL shown in the panel when maintenance is enabled.
+Editors can take the **public** site offline from **Administration → Maintenance Mode** without running Artisan. That flag lives in `website_settings.maintenance_enabled` (and a random `maintenance_bypass_secret` while enabled). Public `web` routes return the CMS maintenance Blade view (503) unless the visitor is a signed-in administrator, holds a valid `laravel_maintenance` cookie, or uses the emergency bypass URL shown in the panel when maintenance is enabled. Bypass cookies expire one hour after they are issued, and the bypass secret is cleared when maintenance is disabled so old URLs and cookies no longer work.
 
 This path does **not** create `storage/framework/maintenance.php`. It can run at the same time as deploy maintenance in theory; avoid mixing both unless intentional. After a deploy, confirm `php artisan up` cleared file maintenance and disable CMS maintenance in the panel if it was left on for content work.
 

@@ -11,6 +11,8 @@ class MaintenanceMode
 {
     public const RETRY_AFTER = 3600;
 
+    public const BYPASS_COOKIE_TTL_MINUTES = 60;
+
     public function enabled(): bool
     {
         try {

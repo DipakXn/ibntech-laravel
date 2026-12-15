@@ -15,7 +15,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
-use Illuminate\Foundation\Http\MaintenanceModeBypassCookie;
+use App\Support\Maintenance\MaintenanceModeBypassCookie;
 use Illuminate\Support\Facades\Cookie;
 
 /**
@@ -127,6 +127,8 @@ class MaintenanceMode extends Page
             if ($actor instanceof User && $actor->isAdministrator() && is_string($secret) && $secret !== '') {
                 Cookie::queue(MaintenanceModeBypassCookie::create($secret));
             }
+        } else {
+            Cookie::queue(Cookie::forget('laravel_maintenance'));
         }
 
         $this->fillForm();

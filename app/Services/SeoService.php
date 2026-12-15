@@ -3,13 +3,13 @@
 namespace App\Services;
 
 use App\Models\Blog;
-use App\Models\Industry;
-use App\Models\LandingPage;
-use App\Models\Newsletter;
 use App\Models\Page;
 use App\Support\ApplicationUrl;
+use App\Support\Media\MediaImageMetadata;
 use App\Support\Seo\JsonLdScriptEncoder;
+use App\Support\Seo\ReadingTimeEstimator;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Log;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 class SeoService
@@ -48,6 +48,14 @@ class SeoService
     ];
 
     protected array $current = [];
+
+    /** @var array<string, mixed>|null */
+    protected ?array $memoizedSiteDefaults = null;
+
+    public function __construct(
+        protected ReadingTimeEstimator $readingTimeEstimator = new ReadingTimeEstimator,
+        protected MediaImageMetadata $mediaImageMetadata = new MediaImageMetadata,
+    ) {}
 
     public function setCurrentForModel(Model $model): void
     {
@@ -246,12 +254,16 @@ class SeoService
      */
     protected function siteDefaults(): array
     {
+        if ($this->memoizedSiteDefaults !== null) {
+            return $this->memoizedSiteDefaults;
+        }
+
         try {
             $settings = app(WebsiteSettingService::class)->get();
             $siteName = $settings->site_name ?: config('app.name');
             $ogImage = $settings->defaultOgImageUrl();
 
-            return [
+            return $this->memoizedSiteDefaults = [
                 'meta_title' => $settings->default_meta_title ?: $siteName,
                 'meta_description' => $settings->default_meta_description,
                 'meta_keywords' => $settings->default_meta_keywords,
@@ -276,8 +288,13 @@ class SeoService
                 'custom_meta_robots' => $settings->custom_meta_robots,
                 'article_publisher' => $this->nonEmptyString($settings->social_facebook),
             ];
-        } catch (\Throwable) {
-            return [];
+        } catch (\Throwable $e) {
+            Log::warning('SEO site defaults could not be loaded.', [
+                'exception' => $e::class,
+                'message' => $e->getMessage(),
+            ]);
+
+            return $this->memoizedSiteDefaults = [];
         }
     }
 
@@ -294,8 +311,11 @@ class SeoService
             try {
                 $organizationName = app(WebsiteSettingService::class)->get()->organization_name
                     ?: $organizationName;
-            } catch (\Throwable) {
-                // Keep fallback organization name.
+            } catch (\Throwable $e) {
+                Log::warning('SEO JSON-LD: organization name fallback used.', [
+                    'exception' => $e::class,
+                    'message' => $e->getMessage(),
+                ]);
             }
 
             $data = $model instanceof Page
@@ -341,6 +361,13 @@ class SeoService
                 | JSON_UNESCAPED_UNICODE
                 | JSON_PRETTY_PRINT);
         } catch (\Throwable $e) {
+            Log::warning('SEO JSON-LD auto-generation failed.', [
+                'model' => $model::class,
+                'model_id' => $model->getKey(),
+                'exception' => $e::class,
+                'message' => $e->getMessage(),
+            ]);
+
             return null;
         }
     }
@@ -467,15 +494,12 @@ class SeoService
     protected function imageMeta(?string $url, ?Media $media): array
     {
         $fileMeta = $media ? $this->readImageFileMeta($media) : [];
-        $width = $fileMeta['width'] ?? $this->positiveInt(data_get($media?->custom_properties, 'width'));
-        $height = $fileMeta['height'] ?? $this->positiveInt(data_get($media?->custom_properties, 'height'));
-        $type = $fileMeta['type'] ?? $this->nonEmptyString($media?->mime_type);
 
         return [
             'og_image_secure_url' => $this->httpsUrl($url),
-            'og_image_width' => $width,
-            'og_image_height' => $height,
-            'og_image_type' => $type,
+            'og_image_width' => $fileMeta['width'] ?? null,
+            'og_image_height' => $fileMeta['height'] ?? null,
+            'og_image_type' => $fileMeta['type'] ?? null,
         ];
     }
 
@@ -485,34 +509,15 @@ class SeoService
     protected function readImageFileMeta(Media $media): array
     {
         try {
-            $path = $media->getPath();
+            return $this->mediaImageMetadata->readFromMedia($media);
+        } catch (\Throwable $e) {
+            Log::warning('SEO image metadata read failed.', [
+                'media_id' => $media->getKey(),
+                'collection' => $media->collection_name,
+                'exception' => $e::class,
+                'message' => $e->getMessage(),
+            ]);
 
-            if ($path === '' || ! is_file($path)) {
-                return [];
-            }
-
-            $size = @getimagesize($path);
-
-            if ($size === false) {
-                return [];
-            }
-
-            $meta = [];
-
-            if (! empty($size[0])) {
-                $meta['width'] = (int) $size[0];
-            }
-
-            if (! empty($size[1])) {
-                $meta['height'] = (int) $size[1];
-            }
-
-            if (! empty($size['mime']) && is_string($size['mime'])) {
-                $meta['type'] = $size['mime'];
-            }
-
-            return $meta;
-        } catch (\Throwable) {
             return [];
         }
     }
@@ -588,88 +593,7 @@ class SeoService
             return $stored;
         }
 
-        if (method_exists($model, 'estimatedReadTime')) {
-            return $this->positiveInt($model->estimatedReadTime());
-        }
-
-        return $this->estimateReadTimeFromPlainText($this->modelPlainText($model));
-    }
-
-    protected function modelPlainText(Model $model): string
-    {
-        $segments = [];
-
-        foreach (['excerpt', 'summary', 'content'] as $attribute) {
-            $value = $model->getAttribute($attribute);
-
-            if (is_string($value) && trim($value) !== '') {
-                $segments[] = html_entity_decode(strip_tags($value), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-            }
-        }
-
-        $templateText = $this->templatePlainText($model);
-
-        if ($templateText !== '') {
-            $segments[] = $templateText;
-        }
-
-        return trim(preg_replace('/\s+/', ' ', implode(' ', $segments)) ?? '');
-    }
-
-    protected function templatePlainText(Model $model): string
-    {
-        $viewName = $this->modelViewName($model);
-
-        if ($viewName === null) {
-            return '';
-        }
-
-        try {
-            if (! view()->exists($viewName)) {
-                return '';
-            }
-
-            $path = view()->getFinder()->find($viewName);
-            $source = is_string($path) && is_file($path) ? (string) file_get_contents($path) : '';
-        } catch (\Throwable) {
-            return '';
-        }
-
-        $source = preg_replace('/\{\{--.*?--\}\}/s', ' ', $source) ?? $source;
-        $source = preg_replace('/@\w+/', ' ', $source) ?? $source;
-        $source = str_replace(['{{', '}}', '{!!', '!!}', '<?php', '<?=', '?>'], ' ', $source);
-
-        return trim(html_entity_decode(strip_tags($source), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
-    }
-
-    protected function modelViewName(Model $model): ?string
-    {
-        $template = $this->nonEmptyString($model->getAttribute('template'));
-
-        if ($template === null) {
-            return null;
-        }
-
-        $prefix = match ($model::class) {
-            Page::class => 'pages.',
-            Industry::class => 'industries.',
-            LandingPage::class => 'landing-pages.',
-            Newsletter::class => 'newsletters.',
-            default => null,
-        };
-
-        return $prefix ? $prefix.$template : null;
-    }
-
-    protected function estimateReadTimeFromPlainText(string $plainText): ?int
-    {
-        $wordCount = str_word_count($plainText);
-
-        if ($wordCount < 1) {
-            return null;
-        }
-
-        return max(1, (int) ceil($wordCount / 220));
+        return $this->readingTimeEstimator->estimateForModel($model);
     }
 
     protected function normalizeOgLocale(?string $locale): string
@@ -729,7 +653,14 @@ class SeoService
 
         try {
             $media = $model->getFirstMedia($collection);
-        } catch (\Throwable) {
+        } catch (\Throwable $e) {
+            Log::warning('SEO media lookup failed.', [
+                'model' => $model::class,
+                'collection' => $collection,
+                'exception' => $e::class,
+                'message' => $e->getMessage(),
+            ]);
+
             return null;
         }
 
@@ -740,7 +671,13 @@ class SeoService
     {
         try {
             return $this->nonEmptyString($media->getUrl());
-        } catch (\Throwable) {
+        } catch (\Throwable $e) {
+            Log::warning('SEO media URL resolution failed.', [
+                'media_id' => $media->getKey(),
+                'exception' => $e::class,
+                'message' => $e->getMessage(),
+            ]);
+
             return null;
         }
     }
@@ -749,7 +686,12 @@ class SeoService
     {
         try {
             return $this->firstMedia(app(WebsiteSettingService::class)->get(), 'default_og_image');
-        } catch (\Throwable) {
+        } catch (\Throwable $e) {
+            Log::warning('SEO default OG image media lookup failed.', [
+                'exception' => $e::class,
+                'message' => $e->getMessage(),
+            ]);
+
             return null;
         }
     }
@@ -762,7 +704,14 @@ class SeoService
 
         try {
             return $this->nonEmptyString($model->featuredImageUrl());
-        } catch (\Throwable) {
+        } catch (\Throwable $e) {
+            Log::warning('SEO featured image URL resolution failed.', [
+                'model' => $model::class,
+                'model_id' => $model->getKey(),
+                'exception' => $e::class,
+                'message' => $e->getMessage(),
+            ]);
+
             return $this->nonEmptyString($model->getAttribute('featured_image'));
         }
     }

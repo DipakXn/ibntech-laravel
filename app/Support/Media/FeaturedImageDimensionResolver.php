@@ -121,19 +121,6 @@ class FeaturedImageDimensionResolver
      */
     private function fromAbsolutePath(string $path): ?array
     {
-        if (! is_file($path)) {
-            return null;
-        }
-
-        $info = @getimagesize($path);
-
-        if ($info === false || ! isset($info[0], $info[1]) || $info[0] < 1 || $info[1] < 1) {
-            return null;
-        }
-
-        return [
-            'width' => (int) $info[0],
-            'height' => (int) $info[1],
-        ];
+        return app(MediaImageMetadata::class)->dimensionsFromAbsolutePath($path);
     }
 }

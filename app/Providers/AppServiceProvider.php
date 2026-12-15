@@ -25,6 +25,7 @@ use App\Observers\MediaLibraryReferenceMediaObserver;
 use App\Observers\MediaLibraryReferenceModelObserver;
 use App\Observers\PublicContentCacheObserver;
 use App\Observers\SeoMetaObserver;
+use App\Observers\SeoMetableComputedMetadataObserver;
 use App\Observers\SitemapCacheObserver;
 use App\Support\MediaLibrary\MediaLibraryUsage;
 use App\Routing\UrlGenerator;
@@ -161,6 +162,7 @@ class AppServiceProvider extends ServiceProvider
         $this->registerSitemapCacheObservers();
         $this->registerPublicContentCacheObservers();
         $this->registerEditorialPublicationObserver();
+        $this->registerSeoMetableComputedMetadataObservers();
         $this->registerMediaLibraryReferenceObservers();
 
         Event::listen(JobFailed::class, function (JobFailed $event): void {
@@ -211,6 +213,26 @@ class AppServiceProvider extends ServiceProvider
 
         foreach (array_unique($referencers) as $model) {
             $model::observe(MediaLibraryReferenceModelObserver::class);
+        }
+    }
+
+    private function registerSeoMetableComputedMetadataObservers(): void
+    {
+        foreach (
+            [
+                Page::class,
+                Industry::class,
+                LandingPage::class,
+                Newsletter::class,
+                Blog::class,
+                Article::class,
+                CaseStudy::class,
+                Ebook::class,
+                WhitePaper::class,
+                PressRelease::class,
+            ] as $model
+        ) {
+            $model::observe(SeoMetableComputedMetadataObserver::class);
         }
     }
 

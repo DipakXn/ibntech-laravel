@@ -2,6 +2,7 @@
 
 namespace App\Observers;
 
+use App\Support\Media\MediaImageMetadata;
 use App\Support\MediaLibrary\MediaLibraryPathIndex;
 use App\Support\MediaLibrary\MediaLibraryReferenceSync;
 use App\Support\MediaLibrary\MediaLibraryRetention;
@@ -21,6 +22,7 @@ class MediaLibraryReferenceMediaObserver
     public function saved(Media $media): void
     {
         app(MediaLibraryReferenceSync::class)->syncCopiedToFromMedia($media);
+        app(MediaImageMetadata::class)->syncToMedia($media);
     }
 
     public function deleted(Media $media): void

@@ -3,12 +3,14 @@
 namespace Tests\Feature;
 
 use App\Filament\Resources\Blogs\Pages\EditBlog;
+use App\Filament\Resources\MediaLibrary\MediaLibraryResource;
 use App\Filament\Resources\MediaLibrary\Pages\ListMediaLibrary;
 use App\Filament\Resources\Pages\Pages\EditPage;
 use App\Models\Blog;
 use App\Models\MediaLibrary;
 use App\Models\Page;
 use App\Models\User;
+use App\Support\MediaLibrary\MediaLibraryAttacher;
 use App\Support\MediaLibrary\MediaLibraryCatalog;
 use App\Support\MediaLibrary\MediaLibraryCopier;
 use App\Support\MediaLibrary\MediaLibraryFileValidator;
@@ -202,7 +204,9 @@ class MediaLibraryTest extends TestCase
         $this->assertNotNull($copy->fresh());
         $this->assertSame($blockId, $copy->fresh()->getCustomProperty('block_id'));
         $this->assertTrue(Storage::disk('media')->exists($originalPath));
-        $this->assertStringStartsWith('blogs/blocks/', $copy->getPathRelativeToRoot());
+        $copyPath = $copy->getPathRelativeToRoot();
+        $copyName = $copy->file_name;
+        $this->assertStringStartsWith('blogs/blocks/', $copyPath);
 
         $blog->update([
             'content' => [
@@ -210,9 +214,16 @@ class MediaLibraryTest extends TestCase
             ],
         ]);
 
+        $retained = $copy->fresh();
+
         $this->assertSame('paragraph', $blog->fresh()->content[0]['type'] ?? null);
-        $this->assertNull($copy->fresh());
+        $this->assertNotNull($retained);
+        $this->assertSame(MediaLibrary::class, $retained->model_type);
+        $this->assertSame($copyPath, $retained->getPathRelativeToRoot());
+        $this->assertSame($copyName, $retained->file_name);
+        $this->assertTrue(Storage::disk('media')->exists($copyPath));
         $this->assertTrue(Storage::disk('media')->exists($originalPath));
+        $this->assertNull($blog->fresh()->contentBlockMedia($blockId)->first());
     }
 
     public function test_unused_library_files_can_be_deleted_and_content_files_cannot(): void
@@ -415,6 +426,229 @@ class MediaLibraryTest extends TestCase
 
         $this->assertNotContains('kind-doc.pdf', $images);
         $this->assertContains('kind-doc.pdf', $pdfs);
+    }
+
+    public function test_removing_a_content_image_keeps_the_original_file_and_record(): void
+    {
+        $blog = $this->blog();
+        $media = $blog
+            ->addMedia(UploadedFile::fake()->image('kept-banner.jpg'))
+            ->toMediaCollection('featured_image');
+        $path = $media->getPathRelativeToRoot();
+        $bytes = Storage::disk('media')->get($path);
+        $id = $media->getKey();
+        $name = $media->file_name;
+
+        $media->delete();
+        $media->delete();
+
+        $kept = Media::query()->find($id);
+
+        $this->assertNotNull($kept);
+        $this->assertSame(MediaLibrary::class, $kept->model_type);
+        $this->assertSame($name, $kept->file_name);
+        $this->assertSame($path, $kept->getPathRelativeToRoot());
+        $this->assertSame($bytes, Storage::disk('media')->get($path));
+        $this->assertNull($blog->fresh()->getFirstMedia('featured_image'));
+        $this->assertTrue(MediaLibraryCatalog::visibleInLibrary(Media::query())->whereKey($id)->exists());
+    }
+
+    public function test_removing_one_use_leaves_another_page_displaying_its_own_copy(): void
+    {
+        $source = app(MediaLibraryUploader::class)->store(UploadedFile::fake()->image('shared-hero.jpg'));
+        $sourcePath = $source->getPathRelativeToRoot();
+        $sourceBytes = Storage::disk('media')->get($sourcePath);
+        $first = Page::query()->create([
+            'title' => 'Payroll',
+            'slug' => 'payroll-one',
+            'template' => 'default',
+            'status' => 'draft',
+        ]);
+        $second = Page::query()->create([
+            'title' => 'Payroll',
+            'slug' => 'payroll-two',
+            'template' => 'default',
+            'status' => 'draft',
+        ]);
+        $firstCopy = app(MediaLibraryCopier::class)->copy($source, $first, 'featured_image', acceptedFileTypes: ['image/*'], maxKilobytes: 4096);
+        $secondCopy = app(MediaLibraryCopier::class)->copy($source, $second, 'featured_image', acceptedFileTypes: ['image/*'], maxKilobytes: 4096);
+        $firstCopyPath = $firstCopy->getPathRelativeToRoot();
+        $secondCopyPath = $secondCopy->getPathRelativeToRoot();
+        $before = array_column(app(MediaLibraryUsage::class)->references($source->fresh()), 'label');
+
+        $this->assertCount(2, array_filter($before, fn (string $label): bool => $label === 'Page: Payroll'));
+
+        $firstCopy->delete();
+
+        $this->assertSame($sourceBytes, Storage::disk('media')->get($sourcePath));
+        $this->assertTrue(Storage::disk('media')->exists($firstCopyPath));
+        $this->assertTrue(Storage::disk('media')->exists($secondCopyPath));
+        $this->assertSame($secondCopy->getKey(), $second->fresh()->getFirstMedia('featured_image')?->getKey());
+        $this->assertNull($first->fresh()->getFirstMedia('featured_image'));
+
+        $labels = array_column(app(MediaLibraryUsage::class)->references($source->fresh()), 'label');
+
+        $this->assertContains('Page: Payroll', $labels);
+        $this->assertCount(1, array_filter($labels, fn (string $label): bool => $label === 'Page: Payroll'));
+        $this->assertSame(1, MediaLibraryResource::getEloquentQuery()->where('file_name', 'shared-hero.jpg')->count());
+    }
+
+    public function test_choosing_the_same_library_image_twice_reuses_the_attachment(): void
+    {
+        $this->actingAs($this->administrator());
+        $source = app(MediaLibraryUploader::class)->store(UploadedFile::fake()->image('picker-once.jpg'));
+        $sourcePath = $source->getPathRelativeToRoot();
+        $sourceBytes = Storage::disk('media')->get($sourcePath);
+        $page = Page::query()->create([
+            'title' => 'Reuse page',
+            'slug' => 'reuse-page',
+            'template' => 'default',
+            'status' => 'draft',
+        ]);
+
+        $choose = function () use ($page, $source): void {
+            Livewire::test(EditPage::class, ['record' => $page->getKey()])
+                ->mountAction(TestAction::make('chooseFromLibrary')->schemaComponent('featured_image'))
+                ->set('mountedActions.0.data.media_id', $source->getKey())
+                ->callMountedAction();
+        };
+
+        $choose();
+        $choose();
+
+        $this->assertSame(1, $page->fresh()->getMedia('featured_image')->count());
+        $this->assertSame($sourceBytes, Storage::disk('media')->get($sourcePath));
+        $this->assertSame($sourcePath, $source->fresh()->getPathRelativeToRoot());
+        $this->assertSame(1, MediaLibraryResource::getEloquentQuery()->whereKey($source->getKey())->count());
+        $this->assertSame(0, MediaLibraryResource::getEloquentQuery()
+            ->where('custom_properties->'.MediaLibraryUsage::COPIED_FROM, $source->getKey())
+            ->count());
+    }
+
+    public function test_a_new_upload_creates_a_library_file_without_changing_existing_media(): void
+    {
+        $page = Page::query()->create([
+            'title' => 'Upload page',
+            'slug' => 'upload-page',
+            'template' => 'default',
+            'status' => 'draft',
+        ]);
+        $existing = $page
+            ->addMedia(UploadedFile::fake()->image('already-there.jpg'))
+            ->toMediaCollection('featured_image');
+        $existingPath = $existing->getPathRelativeToRoot();
+        $existingBytes = Storage::disk('media')->get($existingPath);
+
+        $attachment = app(MediaLibraryAttacher::class)->fromUpload(
+            UploadedFile::fake()->image('brand-new.jpg'),
+            $page->fresh(),
+            'featured_image',
+            acceptedFileTypes: ['image/*'],
+            maxKilobytes: 4096,
+        );
+
+        $existing->refresh();
+
+        $this->assertSame($existingPath, $existing->getPathRelativeToRoot());
+        $this->assertSame($existingBytes, Storage::disk('media')->get($existingPath));
+        $this->assertSame($existing->file_name, $existing->fresh()->file_name);
+        $this->assertNotSame($existing->getKey(), $attachment->getKey());
+        $this->assertSame(Page::class, $attachment->model_type);
+        $canonicalId = (int) $attachment->getCustomProperty(MediaLibraryUsage::COPIED_FROM);
+        $canonical = Media::query()->find($canonicalId);
+        $this->assertInstanceOf(Media::class, $canonical);
+        $this->assertSame(MediaLibrary::class, $canonical->model_type);
+        $this->assertNotSame($existingPath, $canonical->getPathRelativeToRoot());
+        $this->assertTrue(Storage::disk('media')->exists($canonical->getPathRelativeToRoot()));
+    }
+
+    public function test_the_same_post_is_listed_once_and_stays_listed_while_another_block_uses_the_image(): void
+    {
+        $source = app(MediaLibraryUploader::class)->store(UploadedFile::fake()->image('reused-block.jpg'));
+        $blog = $this->blog();
+        $first = app(MediaLibraryCopier::class)->copy(
+            $source,
+            $blog,
+            'content_blocks',
+            ['block_id' => 'block-a'],
+            ['image/*'],
+            4096,
+        );
+        $second = app(MediaLibraryCopier::class)->copy(
+            $source,
+            $blog,
+            'content_blocks',
+            ['block_id' => 'block-b'],
+            ['image/*'],
+            4096,
+        );
+        $secondPath = $second->getPathRelativeToRoot();
+
+        $blog->update([
+            'content' => [
+                ['type' => 'image', 'data' => [
+                    'block_id' => 'block-a',
+                    'url' => '/uploads/'.$source->getPathRelativeToRoot(),
+                    'alt' => 'A',
+                ]],
+                ['type' => 'image', 'data' => ['block_id' => 'block-b', 'alt' => 'B']],
+            ],
+        ]);
+
+        $html = (string) app(MediaLibraryUsage::class)->detailHtml($source->fresh());
+
+        $this->assertSame(1, substr_count($html, 'Launch post'));
+        $this->assertStringContainsString('Copied to', $html);
+        $this->assertStringNotContainsString('Referenced in', $html);
+
+        $first->delete();
+
+        $labels = array_column(app(MediaLibraryUsage::class)->references($source->fresh()), 'label');
+
+        $this->assertContains('Blog: Launch post', $labels);
+        $this->assertTrue(Storage::disk('media')->exists($secondPath));
+        $this->assertSame($second->getKey(), $blog->fresh()->contentBlockMedia('block-b')->first()?->getKey());
+    }
+
+    public function test_replace_image_is_available_on_a_preview_and_keeps_the_previous_file(): void
+    {
+        $this->actingAs($this->administrator());
+        $page = Page::query()->create([
+            'title' => 'Replace page',
+            'slug' => 'replace-page',
+            'template' => 'default',
+            'status' => 'draft',
+        ]);
+        $original = $page
+            ->addMedia(UploadedFile::fake()->image('before-replace.jpg'))
+            ->toMediaCollection('featured_image');
+        $path = $original->getPathRelativeToRoot();
+        $bytes = Storage::disk('media')->get($path);
+        $library = app(MediaLibraryUploader::class)->store(UploadedFile::fake()->image('after-replace.jpg'));
+
+        Livewire::test(EditPage::class, ['record' => $page->getKey()])
+            ->assertSee('Replace image')
+            ->mountAction(TestAction::make('replaceImage')->schemaComponent('featured_image'))
+            ->set('mountedActions.0.data.media_id', $library->getKey())
+            ->callMountedAction();
+
+        $kept = Media::query()->find($original->getKey());
+        $current = $page->fresh()->getFirstMedia('featured_image');
+
+        $this->assertNotNull($kept);
+        $this->assertSame($path, $kept->getPathRelativeToRoot());
+        $this->assertSame($bytes, Storage::disk('media')->get($path));
+        $this->assertNotNull($current);
+        $this->assertNotSame($original->getKey(), $current->getKey());
+        $this->assertSame($library->getKey(), (int) $current->getCustomProperty(MediaLibraryUsage::COPIED_FROM));
+
+        Livewire::test(EditPage::class, ['record' => Page::query()->create([
+            'title' => 'Empty page',
+            'slug' => 'empty-replace-page',
+            'template' => 'default',
+            'status' => 'draft',
+        ])->getKey()])
+            ->assertDontSee('Replace image');
     }
 
     private function administrator(): User

@@ -172,13 +172,9 @@ class MediaLibraryUsage
      */
     public function references(Media $media): array
     {
-        if ($media->model_type !== MediaLibrary::class) {
-            return [];
-        }
-
         $references = $this->indexedReferences($media);
 
-        if (! MediaLibraryReferencesState::verified()) {
+        if ($media->model_type === MediaLibrary::class && ! MediaLibraryReferencesState::verified()) {
             $references = $this->mergeReferences($references, $this->legacyIndexedReferences($media));
         }
 
@@ -207,6 +203,8 @@ class MediaLibraryUsage
                 $described['reason'] = $row->kind === MediaLibraryReference::KIND_COPIED_TO
                     ? 'Copied to'
                     : 'Referenced in';
+                $described['referencer_type'] = $referencer::class;
+                $described['referencer_id'] = (int) $referencer->getKey();
                 $references[] = $described;
             });
 
@@ -230,6 +228,8 @@ class MediaLibraryUsage
 
             $described = $this->describe($record);
             $described['reason'] = 'Referenced in';
+            $described['referencer_type'] = $record::class;
+            $described['referencer_id'] = (int) $record->getKey();
             $references[] = $described;
         }
 
@@ -256,7 +256,11 @@ class MediaLibraryUsage
         $deduped = [];
 
         foreach ($references as $reference) {
-            $key = ($reference['reason'] ?? '').'|'.($reference['label'] ?? '');
+            $type = (string) ($reference['referencer_type'] ?? '');
+            $id = (string) ($reference['referencer_id'] ?? '');
+            $key = ($type !== '' && $id !== '')
+                ? $type.'|'.$id
+                : ($reference['reason'] ?? '').'|'.($reference['label'] ?? '');
 
             if (isset($seen[$key])) {
                 continue;

@@ -2,7 +2,6 @@
 
 namespace App\Support\MediaLibrary;
 
-use App\Models\MediaLibrary;
 use App\Models\MediaLibraryReference;
 use App\Models\SeoMeta;
 use App\Support\BlockContent;
@@ -42,6 +41,17 @@ class MediaLibraryReferenceSync
         $referencer = $copy->model;
 
         if ($libraryMediaId === null || ! $referencer instanceof Model) {
+            return;
+        }
+
+        $stillUsed = Media::query()
+            ->where('model_type', $referencer::class)
+            ->where('model_id', $referencer->getKey())
+            ->whereKeyNot($copy->getKey())
+            ->where('custom_properties->'.MediaLibraryUsage::COPIED_FROM, $libraryMediaId)
+            ->exists();
+
+        if ($stillUsed) {
             return;
         }
 
@@ -179,7 +189,6 @@ class MediaLibraryReferenceSync
 
         $exists = Media::query()
             ->whereKey((int) $id)
-            ->where('model_type', MediaLibrary::class)
             ->exists();
 
         return $exists ? (int) $id : null;

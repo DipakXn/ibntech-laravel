@@ -145,12 +145,31 @@ class MediaLibraryCatalog
     }
 
     /**
+     * Hide derivative copies that point at a file which is still in the library.
+     * The underlying media rows and files are left unchanged.
+     *
+     * @param  Builder<Media>  $query
+     * @return Builder<Media>
+     */
+    public static function visibleInLibrary(Builder $query): Builder
+    {
+        $column = 'custom_properties->'.MediaLibraryUsage::COPIED_FROM;
+
+        return $query->where(function (Builder $query) use ($column): void {
+            $query->whereNull($column)
+                ->orWhere($column, '')
+                ->orWhere($column, 0)
+                ->orWhere($column, '0');
+        });
+    }
+
+    /**
      * @param  array<int, string>|null  $acceptedFileTypes
      * @return Builder<Media>
      */
     private static function query(?array $acceptedFileTypes, ?string $search, ?string $kind = null, ?string $owner = null): Builder
     {
-        $query = Media::query()->with('model')->latest('id');
+        $query = self::visibleInLibrary(Media::query()->with('model')->latest('id'));
         $wantsImages = self::wantsImages($acceptedFileTypes);
         $wantsPdfs = self::wantsPdfs($acceptedFileTypes);
 

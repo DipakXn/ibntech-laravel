@@ -79,7 +79,7 @@ class BlogForm
                             ->imageEditor()
                             ->imagePreviewHeight('180')
                             ->maxSize(4096)
-                            ->helperText('Used as the blog banner, category thumbnail, and sidebar thumbnail. Replacing this image removes the previous featured image.'),
+                            ->helperText('Used as the blog banner, category thumbnail, and sidebar thumbnail. Replacing this image keeps the previous file in the Media Library.'),
                     ])
                     ->columnSpan(1),
                 ContentBuilder::make(),

@@ -4,6 +4,7 @@ namespace App\Filament\Resources\MediaLibrary;
 
 use App\Filament\Resources\MediaLibrary\Pages\ListMediaLibrary;
 use App\Filament\Resources\MediaLibrary\Tables\MediaLibraryTable;
+use App\Support\MediaLibrary\MediaLibraryCatalog;
 use App\Models\User;
 use BackedEnum;
 use Filament\Resources\Resource;
@@ -48,7 +49,7 @@ class MediaLibraryResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->with('model');
+        return MediaLibraryCatalog::visibleInLibrary(parent::getEloquentQuery()->with('model'));
     }
 
     public static function canViewAny(): bool

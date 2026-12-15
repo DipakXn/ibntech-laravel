@@ -3,13 +3,17 @@
 namespace App\Forms\Components;
 
 use App\Filament\Actions\ChooseFromLibraryAction;
+use App\Filament\Actions\ReplaceImageAction;
+use App\Support\MediaLibrary\MediaLibraryAttacher;
 use App\Support\MediaLibrary\MediaPathResolver;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\SpatieMediaLibraryFileUpload as BaseSpatieMediaLibraryFileUpload;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use League\Flysystem\UnableToCheckFileExistence;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use Spatie\MediaLibrary\HasMedia;
 
 class SpatieMediaLibraryFileUpload extends BaseSpatieMediaLibraryFileUpload
 {
@@ -29,8 +33,34 @@ class SpatieMediaLibraryFileUpload extends BaseSpatieMediaLibraryFileUpload
             fn (TemporaryUploadedFile $file): string => $this->resolveStoredFileName($file),
         );
 
+        $this->saveUploadedFileUsing(static function (self $component, TemporaryUploadedFile $file, ?Model $record): ?string {
+            if (! $record instanceof Model || ! $record instanceof HasMedia || ! $record->exists) {
+                return null;
+            }
+
+            try {
+                if (! $file->exists()) {
+                    return null;
+                }
+            } catch (UnableToCheckFileExistence) {
+                return null;
+            }
+
+            $attachment = app(MediaLibraryAttacher::class)->fromUpload(
+                file: $file,
+                record: $record,
+                collection: $component->getCollection() ?? 'default',
+                customProperties: $component->resolvedCustomProperties(),
+                acceptedFileTypes: $component->getAcceptedFileTypes(),
+                maxKilobytes: $component->getMaxSize(),
+            );
+
+            return (string) $attachment->uuid;
+        });
+
         if (Filament::getCurrentPanel() !== null) {
             $this->hintAction(ChooseFromLibraryAction::make());
+            $this->hintAction(ReplaceImageAction::make());
         }
     }
 

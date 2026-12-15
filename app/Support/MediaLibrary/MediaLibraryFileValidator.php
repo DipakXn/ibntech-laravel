@@ -20,8 +20,13 @@ class MediaLibraryFileValidator
         'pdf' => ['application/pdf', 'application/x-pdf'],
     ];
 
-    public static function rejectionMessage(string $originalName, string $extension, string $mime, int $bytes): ?string
-    {
+    public static function rejectionMessage(
+        string $originalName,
+        string $extension,
+        string $mime,
+        int $bytes,
+        ?string $path = null,
+    ): ?string {
         $extension = MediaStoredFileName::sanitizeExtension($extension);
         $mime = strtolower(trim($mime));
 
@@ -51,15 +56,29 @@ class MediaLibraryFileValidator
             return 'The file is larger than '.$limit.'.';
         }
 
+        if ($path !== null && is_file($path)) {
+            $signatureMessage = self::contentSignatureMessage($extension, $path);
+
+            if ($signatureMessage !== null) {
+                return $signatureMessage;
+            }
+        }
+
         return null;
     }
 
     /**
      * @param  array<int, string>|null  $acceptedFileTypes
      */
-    public static function acceptsForDestination(string $extension, string $mime, int $bytes, ?array $acceptedFileTypes, ?int $maxKilobytes): ?string
-    {
-        $base = self::rejectionMessage('library-file.'.$extension, $extension, $mime, $bytes);
+    public static function acceptsForDestination(
+        string $extension,
+        string $mime,
+        int $bytes,
+        ?array $acceptedFileTypes,
+        ?int $maxKilobytes,
+        ?string $path = null,
+    ): ?string {
+        $base = self::rejectionMessage('library-file.'.$extension, $extension, $mime, $bytes, $path);
 
         if ($base !== null) {
             return $base;
@@ -120,5 +139,24 @@ class MediaLibraryFileValidator
     private static function isPdf(string $extension): bool
     {
         return $extension === 'pdf';
+    }
+
+    private static function contentSignatureMessage(string $extension, string $path): ?string
+    {
+        if (self::isPdf($extension)) {
+            $header = @file_get_contents($path, false, null, 0, 5);
+
+            if ($header !== '%PDF-') {
+                return 'The file contents do not match the .pdf extension.';
+            }
+
+            return null;
+        }
+
+        if (@getimagesize($path) === false) {
+            return 'The file contents do not match the .'.$extension.' extension.';
+        }
+
+        return null;
     }
 }

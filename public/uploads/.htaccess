@@ -1,0 +1,19 @@
+# Defense in depth: user content must not execute as scripts.
+# Copy from docs/examples/uploads.htaccess when provisioning servers.
+# Staging/production: same content at public_html/uploads/.htaccess (manual step).
+
+Options -Indexes -ExecCGI
+
+<IfModule mod_authz_core.c>
+    <FilesMatch "(?i)\.(php|php[0-9]?|phtml|phar|cgi|pl|py|jsp|asp|aspx|shtml|sh|bash)$">
+        Require all denied
+    </FilesMatch>
+</IfModule>
+
+<IfModule mime_module>
+    RemoveHandler .php .php3 .php4 .php5 .php7 .php8 .phtml .phar
+</IfModule>
+
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+</IfModule>

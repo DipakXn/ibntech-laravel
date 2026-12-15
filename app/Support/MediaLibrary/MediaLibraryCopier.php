@@ -25,16 +25,22 @@ class MediaLibraryCopier
             throw new InvalidArgumentException('Save the record before choosing a library file.');
         }
 
+        $sourcePath = $source->getPath();
         $extension = MediaStoredFileName::sanitizeExtension((string) pathinfo($source->file_name, PATHINFO_EXTENSION));
         $mime = $this->detectedMime($source);
         $bytes = $this->byteSize($source);
-        $message = MediaLibraryFileValidator::acceptsForDestination($extension, $mime, $bytes, $acceptedFileTypes, $maxKilobytes);
+        $message = MediaLibraryFileValidator::acceptsForDestination(
+            $extension,
+            $mime,
+            $bytes,
+            $acceptedFileTypes,
+            $maxKilobytes,
+            is_file($sourcePath) ? $sourcePath : null,
+        );
 
         if ($message !== null) {
             throw new InvalidArgumentException($message);
         }
-
-        $sourcePath = $source->getPath();
 
         if (! is_file($sourcePath)) {
             throw new InvalidArgumentException('The selected file is no longer on disk.');

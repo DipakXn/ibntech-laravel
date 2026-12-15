@@ -15,8 +15,9 @@ class MediaLibraryUploader
         $message = MediaLibraryFileValidator::rejectionMessage(
             originalName: $file->getClientOriginalName(),
             extension: (string) $file->getClientOriginalExtension(),
-            mime: strtolower((string) $file->getMimeType()),
+            mime: self::detectedMime($file),
             bytes: (int) $file->getSize(),
+            path: $file->getRealPath() ?: null,
         );
 
         if ($message !== null) {
@@ -35,5 +36,23 @@ class MediaLibraryUploader
             ->usingFileName($fileName)
             ->usingName(pathinfo($fileName, PATHINFO_FILENAME))
             ->toMediaCollection('library', $disk);
+    }
+
+    private static function detectedMime(UploadedFile|TemporaryUploadedFile $file): string
+    {
+        $path = $file->getRealPath();
+        $reported = strtolower((string) $file->getMimeType());
+
+        if (! is_string($path) || $path === '' || ! is_file($path)) {
+            return $reported;
+        }
+
+        $detected = mime_content_type($path);
+
+        if (! is_string($detected) || $detected === '' || $detected === 'application/octet-stream') {
+            return $reported;
+        }
+
+        return strtolower($detected);
     }
 }

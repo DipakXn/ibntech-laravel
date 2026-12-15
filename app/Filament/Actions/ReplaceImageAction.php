@@ -3,6 +3,7 @@
 namespace App\Filament\Actions;
 
 use App\Forms\Components\SpatieMediaLibraryFileUpload;
+use App\Rules\ValidMediaLibraryUpload;
 use App\Support\MediaLibrary\MediaLibraryPicker;
 use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
@@ -33,6 +34,7 @@ class ReplaceImageAction
                         ->image()
                         ->acceptedFileTypes($component->getAcceptedFileTypes())
                         ->maxSize($component->getMaxSize())
+                        ->rules([new ValidMediaLibraryUpload])
                         ->columnSpanFull(),
                     ...ChooseFromLibraryAction::pickerFields($component, required: false),
                 ];

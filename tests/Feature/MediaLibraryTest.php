@@ -102,6 +102,20 @@ class MediaLibraryTest extends TestCase
         }
 
         try {
+            $uploader->store(UploadedFile::fake()->create('photo.jpg', 50, 'image/jpeg'));
+            $this->fail('A non-image body with a JPEG extension was stored.');
+        } catch (ValidationException $exception) {
+            $this->assertStringContainsString('do not match', $exception->validator->errors()->first());
+        }
+
+        try {
+            $uploader->store(UploadedFile::fake()->create('doc.pdf', 50, 'application/pdf'));
+            $this->fail('A non-PDF body with a PDF extension was stored.');
+        } catch (ValidationException $exception) {
+            $this->assertStringContainsString('do not match', $exception->validator->errors()->first());
+        }
+
+        try {
             $uploader->store(UploadedFile::fake()->image('big.jpg')->size(MediaLibraryFileValidator::IMAGE_MAX_KILOBYTES + 1));
             $this->fail('An oversized image was stored.');
         } catch (ValidationException $exception) {
@@ -389,7 +403,11 @@ class MediaLibraryTest extends TestCase
             ->addMedia(UploadedFile::fake()->image('blog-owned-photo.jpg'))
             ->toMediaCollection('featured_image');
 
-        $pdf = $uploader->store(UploadedFile::fake()->create('kind-doc.pdf', 40, 'application/pdf'));
+        $pdf = $uploader->store(UploadedFile::fake()->createWithContent(
+            'kind-doc.pdf',
+            "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n",
+            'application/pdf',
+        ));
         $pdf->forceFill(['mime_type' => 'application/pdf'])->save();
 
         $page = Page::query()->create([

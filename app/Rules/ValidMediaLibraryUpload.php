@@ -22,11 +22,23 @@ class ValidMediaLibraryUpload implements ValidationRule
             return;
         }
 
+        $path = $value->getRealPath();
+        $mime = strtolower((string) $value->getMimeType());
+
+        if (is_string($path) && is_file($path)) {
+            $detected = mime_content_type($path);
+
+            if (is_string($detected) && $detected !== '' && $detected !== 'application/octet-stream') {
+                $mime = strtolower($detected);
+            }
+        }
+
         $message = MediaLibraryFileValidator::rejectionMessage(
             originalName: $value->getClientOriginalName(),
             extension: (string) $value->getClientOriginalExtension(),
-            mime: strtolower((string) $value->getMimeType()),
+            mime: $mime,
             bytes: (int) $value->getSize(),
+            path: is_string($path) ? $path : null,
         );
 
         if ($message !== null) {

@@ -45,16 +45,25 @@ The CMS manages multiple content types (Blog, Articles, Case Studies, eBooks, Wh
 ### Content Types
 | Module | Routes | Download Support |
 |---|---|---|
-| **Pages** (CMS) | `/{slug}` | — |
-| **Blog** | `/blog`, `/blog/{slug}`, `/blog/category/{slug}` | — |
-| **Articles** | `/articles`, `/articles/{slug}` | — |
-| **Case Studies** | `/case-studies`, `/case-studies/{slug}`, `/case-studies/{slug}/download` | ✅ PDF gated download |
-| **eBooks** | `/ebooks`, `/ebooks/{slug}`, `/ebooks/{slug}/download` | ✅ PDF gated download |
-| **White Papers** | `/white-papers`, `/white-papers/{slug}` | — |
-| **Press Releases** | `/press-releases`, `/press-releases/{slug}` | — |
+| **Pages** (CMS) | `/`, `/{slug}` | — |
+| **Blog** | `/blog`, `/blog/{slug}`, `/blog/category/{slug}`, `/blog/category/{slug}/page/{page}` | — |
+| **Articles** | `/article`, `/article/page/{page}`, `/article/{slug}` | — |
+| **Case Studies** | `/case-study`, `/case-study/page/{page}`, `/case-study/{slug}`, `/case-study/{slug}/download` | ✅ PDF gated download |
+| **eBooks** | `/ebook`, `/ebook/page/{page}`, `/ebook/{slug}`, `/ebook/{slug}/download` | ✅ PDF gated download |
+| **White Papers** | `/whitepapers`, `/whitepapers/page/{page}`, `/whitepapers/{slug}` | — |
+| **Press Releases** | `/pressrelease`, `/pressrelease/page/{page}`, `/pressrelease/{slug}` | — |
 | **Industry Pages** | `/industry/{slug}` | — |
-| **Landing Pages** | `/lp/{slug}` | — |
+| **Landing Pages** | `/lp`, `/lp/{slug}` | — |
 | **Newsletter Issues** | `/newsletter`, `/newsletter/{slug}` | — |
+
+Public content URLs are normalized with a trailing slash via `EnsureTrailingSlash` middleware and `PathPageUrl` (for example `/article/my-post/`). Endpoints whose last path segment is `download`, plus admin, Livewire, preview, and static asset paths, do not receive a trailing slash.
+
+Other public routes (see also [SEO System](#13-seo-system)):
+
+- `GET /robots.txt` — dynamic robots.txt from website settings
+- `GET /sitemap.xml`, `/sitemap_index.xml`, and child sitemap XML files
+- `POST /cookie-consent` — cookie consent metrics (throttled)
+- `GET /preview/{type}/{id}` — authenticated CMS preview
 
 ### Lead & Form Capture
 - **Contact Form** — name, email, phone (intl), company, message, terms acceptance

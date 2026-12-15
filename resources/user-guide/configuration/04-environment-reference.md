@@ -24,6 +24,8 @@ These values live in the server `.env` file. Changing them is a deploy or server
 | `MEDIA_ROOT` | Absolute `public_html/uploads` path on cPanel. A project-relative path is not served by Apache there. |
 | `MEDIA_URL` | Public prefix, normally `/uploads`. |
 | `RECAPTCHA_SITE_KEY` / `RECAPTCHA_SECRET_KEY` | Required in **production** (both set, or public form submissions fail closed). In other environments, missing keys skip reCAPTCHA validation. |
+| `RECAPTCHA_MIN_SCORE` | Optional. When set (e.g. `0.5`), server verification requires a numeric Google `score` at or above this value. Leave empty for v2 checkbox keys or local development. |
+| `RECAPTCHA_EXPECTED_ACTION` | Optional global action name for reCAPTCHA v3. When set, the verify response `action` must match exactly. Leave empty when using v2 or local development. Production v3 should set this together with `RECAPTCHA_MIN_SCORE`. |
 | `TELESCOPE_ENABLED` | Laravel Telescope. Disable it in production unless you intend to keep it. Telescope is limited to administrators. |
 
 Preview links expire after `preview_ttl_hours` in `config/cms.php` (72 hours unless that config value changes).

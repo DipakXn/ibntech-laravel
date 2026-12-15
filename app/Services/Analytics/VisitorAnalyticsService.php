@@ -7,6 +7,7 @@ use App\Models\Lead;
 use App\Models\PageView;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 
 class VisitorAnalyticsService
 {
@@ -372,13 +373,18 @@ class VisitorAnalyticsService
         $typeFilter = CmsPreviewType::tryFrom((string) $contentType)?->value;
         $rows = [];
 
-        $stats = $this->scoped($range)
+        $statsQuery = DB::table('page_views')
+            ->whereBetween('visited_at', [$range->startsAt, $range->endsAt])
             ->whereNotNull('content_type')
             ->whereNotNull('content_id')
-            ->when($typeFilter !== null, fn (Builder $query): Builder => $query->where('content_type', $typeFilter))
             ->selectRaw('content_type, content_id, COUNT(*) as page_views, COUNT(DISTINCT visitor_id) as unique_visitors, MAX(visited_at) as last_viewed, MIN(path) as path')
-            ->groupBy('content_type', 'content_id')
-            ->get();
+            ->groupBy('content_type', 'content_id');
+
+        if ($typeFilter !== null) {
+            $statsQuery->where('content_type', $typeFilter);
+        }
+
+        $stats = $statsQuery->get();
 
         foreach ($stats as $stat) {
             $contentTypeValue = (string) $stat->content_type;
@@ -388,10 +394,10 @@ class VisitorAnalyticsService
                 $key,
                 $contentTypeValue,
                 $contentId,
-                $this->displayPath($stat->getAttribute('path')),
-                (int) $stat->getAttribute('page_views'),
-                (int) $stat->getAttribute('unique_visitors'),
-                $this->moment($stat->getAttribute('last_viewed')),
+                $this->displayPath($stat->path),
+                (int) $stat->page_views,
+                (int) $stat->unique_visitors,
+                $this->moment($stat->last_viewed),
             );
         }
 
@@ -436,16 +442,21 @@ class VisitorAnalyticsService
     {
         $pathGroup = $this->unattributedPathGroupExpression();
 
-        $stats = $this->scoped($range)
-            ->where(function (Builder $query): void {
+        $normalized = DB::table('page_views')
+            ->whereBetween('visited_at', [$range->startsAt, $range->endsAt])
+            ->where(function ($query): void {
                 $query->whereNull('content_type')->orWhereNull('content_id');
             })
-            ->selectRaw("{$pathGroup} as grouped_path, COUNT(*) as page_views, COUNT(DISTINCT visitor_id) as unique_visitors, MAX(visited_at) as last_viewed, MIN(path) as path")
-            ->groupByRaw($pathGroup)
+            ->selectRaw("{$pathGroup} as grouped_path, visitor_id, visited_at");
+
+        $stats = DB::query()
+            ->fromSub($normalized, 'grouped_views')
+            ->selectRaw('grouped_path, COUNT(*) as page_views, COUNT(DISTINCT visitor_id) as unique_visitors, MAX(visited_at) as last_viewed')
+            ->groupBy('grouped_path')
             ->get();
 
         foreach ($stats as $stat) {
-            $path = $this->displayPath($stat->path) ?? '/';
+            $path = $this->displayPath($stat->grouped_path) ?? '/';
             $key = 'path:'.$path;
 
             $rows[$key] = $this->blankRow(
@@ -453,9 +464,9 @@ class VisitorAnalyticsService
                 'path',
                 null,
                 $path,
-                (int) $stat->getAttribute('page_views'),
-                (int) $stat->getAttribute('unique_visitors'),
-                $this->moment($stat->getAttribute('last_viewed')),
+                (int) $stat->page_views,
+                (int) $stat->unique_visitors,
+                $this->moment($stat->last_viewed),
             );
         }
 

@@ -16,8 +16,10 @@ return [
     |
     */
 
-    'enabled' => in_array(env('APP_ENV', 'production'), ['local', 'staging'], true)
-        && env('TELESCOPE_ENABLED', true),
+    'enabled' => filter_var(
+        env('TELESCOPE_ENABLED', env('APP_ENV') === 'local'),
+        FILTER_VALIDATE_BOOL
+    ),
 
     /*
     |--------------------------------------------------------------------------

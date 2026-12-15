@@ -57,7 +57,8 @@ class TelescopeServiceProvider extends TelescopeApplicationServiceProvider
     /**
      * Register the Telescope gate.
      *
-     * This gate determines who can access Telescope in non-local environments.
+     * Used when the environment is not local: only administrators may access the dashboard.
+     * Local development allows any user (including guests) via the auth callback in authorization().
      */
     protected function gate(): void
     {

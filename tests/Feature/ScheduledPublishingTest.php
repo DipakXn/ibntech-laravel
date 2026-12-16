@@ -318,6 +318,30 @@ class ScheduledPublishingTest extends TestCase
             ->assertSuccessful();
     }
 
+    public function test_a_web_request_publishes_due_scheduled_content_without_artisan(): void
+    {
+        $publishAt = now()->addHour()->startOfSecond();
+        $title = 'Middleware scheduled white paper';
+
+        $record = WhitePaper::query()->create([
+            'title' => $title,
+            'slug' => 'middleware-scheduled-white-paper',
+            'template' => 'default',
+            'content' => [['type' => 'paragraph', 'data' => ['content' => '<p>'.$title.'</p>']]],
+            'status' => EditorialPublication::PUBLISHED,
+            'published_at' => $publishAt,
+        ]);
+
+        $this->assertSame(EditorialPublication::SCHEDULED, $record->status);
+
+        Carbon::setTestNow($publishAt);
+
+        $this->get('/whitepapers/')->assertOk()->assertSee($title, false);
+
+        $record->refresh();
+        $this->assertSame(EditorialPublication::PUBLISHED, $record->status);
+    }
+
     public function test_existing_future_dates_are_scheduled_without_changing_the_date(): void
     {
         $future = now()->addDays(4)->startOfSecond();

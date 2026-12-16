@@ -122,6 +122,26 @@ class EditorialPublication
         return ! $at instanceof CarbonInterface || $at->lessThanOrEqualTo(now());
     }
 
+    public static function publishDueScheduled(): int
+    {
+        $published = 0;
+
+        foreach (self::models() as $modelClass) {
+            $modelClass::query()
+                ->where('status', self::SCHEDULED)
+                ->whereNotNull('published_at')
+                ->where('published_at', '<=', now())
+                ->lazyById()
+                ->each(function (Model $model) use (&$published): void {
+                    $model->status = self::PUBLISHED;
+                    $model->save();
+                    $published++;
+                });
+        }
+
+        return $published;
+    }
+
     private static function asCarbon(mixed $publishedAt): ?CarbonInterface
     {
         if ($publishedAt instanceof CarbonInterface) {

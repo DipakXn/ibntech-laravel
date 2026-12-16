@@ -40,6 +40,26 @@ class Category extends Model
         ];
     }
 
+    /**
+     * @return array<class-string<Model>, string>
+     */
+    public static function editorialModulesByModelClass(): array
+    {
+        return [
+            Blog::class => self::MODULE_BLOG,
+            Article::class => self::MODULE_ARTICLE,
+            CaseStudy::class => self::MODULE_CASE_STUDY,
+            Ebook::class => self::MODULE_EBOOK,
+            PressRelease::class => self::MODULE_PRESS_RELEASE,
+            WhitePaper::class => self::MODULE_WHITE_PAPER,
+        ];
+    }
+
+    public static function moduleForEditorialModel(string $modelClass): ?string
+    {
+        return self::editorialModulesByModelClass()[$modelClass] ?? null;
+    }
+
     public function parent(): BelongsTo
     {
         return $this->belongsTo(self::class, 'parent_id');
@@ -58,6 +78,31 @@ class Category extends Model
     public function blogs(): HasMany
     {
         return $this->hasMany(Blog::class);
+    }
+
+    public function articles(): HasMany
+    {
+        return $this->hasMany(Article::class);
+    }
+
+    public function caseStudies(): HasMany
+    {
+        return $this->hasMany(CaseStudy::class);
+    }
+
+    public function ebooks(): HasMany
+    {
+        return $this->hasMany(Ebook::class);
+    }
+
+    public function pressReleases(): HasMany
+    {
+        return $this->hasMany(PressRelease::class);
+    }
+
+    public function whitePapers(): HasMany
+    {
+        return $this->hasMany(WhitePaper::class);
     }
 
     public function scopeForModule(Builder $query, string $module): Builder

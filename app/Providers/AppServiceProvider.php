@@ -20,6 +20,7 @@ use App\Models\Testimonial;
 use App\Models\WebsiteSetting;
 use App\Models\WhitePaper;
 use App\Observers\ContentSlugRedirectObserver;
+use App\Observers\EditorialCategoryObserver;
 use App\Observers\EditorialPublicationObserver;
 use App\Observers\MediaLibraryReferenceMediaObserver;
 use App\Observers\MediaLibraryReferenceModelObserver;
@@ -163,7 +164,7 @@ class AppServiceProvider extends ServiceProvider
 
         $this->registerSitemapCacheObservers();
         $this->registerPublicContentCacheObservers();
-        $this->registerEditorialPublicationObserver();
+        $this->registerEditorialObservers();
         $this->registerSeoMetableComputedMetadataObservers();
         $this->registerMediaLibraryReferenceObservers();
 
@@ -188,10 +189,11 @@ class AppServiceProvider extends ServiceProvider
         }
     }
 
-    private function registerEditorialPublicationObserver(): void
+    private function registerEditorialObservers(): void
     {
         foreach (EditorialPublication::models() as $model) {
             $model::observe(EditorialPublicationObserver::class);
+            $model::observe(EditorialCategoryObserver::class);
         }
     }
 

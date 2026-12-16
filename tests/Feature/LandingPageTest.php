@@ -7,7 +7,6 @@ use App\Livewire\Forms\LandingInquiryForm;
 use App\Models\LandingPage;
 use App\Models\Lead;
 use App\Models\Page;
-use App\Models\SeoMeta;
 use Database\Seeders\LandingPageSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
@@ -105,9 +104,7 @@ class LandingPageTest extends TestCase
             'status' => 'published',
         ]);
 
-        SeoMeta::query()->create([
-            'metable_type' => LandingPage::class,
-            'metable_id' => $landingPage->id,
+        $landingPage->seoMeta()->create([
             'meta_description' => 'Landing page summary for the archive card.',
         ]);
 

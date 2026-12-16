@@ -49,11 +49,8 @@ class NewsletterSeeder extends Seeder
             );
 
             if (! empty($newsletterData['seo'])) {
-                SeoMeta::query()->updateOrCreate(
-                    [
-                        'metable_type' => Newsletter::class,
-                        'metable_id' => $newsletter->id,
-                    ],
+                $newsletter->seoMeta()->updateOrCreate(
+                    [],
                     [
                         'meta_title' => $newsletterData['seo']['meta_title'],
                         'meta_description' => $newsletterData['seo']['meta_description'],

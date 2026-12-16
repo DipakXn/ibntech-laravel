@@ -4,7 +4,6 @@ namespace App\Services\WordPress;
 
 use App\Models\Blog;
 use App\Models\BlogImport;
-use App\Models\SeoMeta;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -158,11 +157,8 @@ class BlogImporter
 
             $blog->load('category');
 
-            SeoMeta::query()->updateOrCreate(
-                [
-                    'metable_type' => Blog::class,
-                    'metable_id' => $blog->id,
-                ],
+            $blog->seoMeta()->updateOrCreate(
+                [],
                 $this->seo->forPost($post, $blog, $blocks, $post->tags),
             );
 

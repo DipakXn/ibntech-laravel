@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
@@ -15,8 +16,6 @@ class SeoMeta extends Model implements HasMedia
     protected $table = 'seo_meta';
 
     protected $fillable = [
-        'metable_id',
-        'metable_type',
         'meta_title',
         'meta_description',
         'meta_keywords',
@@ -78,6 +77,11 @@ class SeoMeta extends Model implements HasMedia
     public function metable(): MorphTo
     {
         return $this->morphTo();
+    }
+
+    public function author(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'article_author_id');
     }
 
     public function scopeLatest(Builder $query): Builder

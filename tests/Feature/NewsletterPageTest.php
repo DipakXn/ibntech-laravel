@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\Newsletter;
-use App\Models\SeoMeta;
 use Database\Seeders\NewsletterSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
@@ -89,9 +88,7 @@ class NewsletterPageTest extends TestCase
             'status' => 'published',
         ]);
 
-        SeoMeta::query()->create([
-            'metable_type' => Newsletter::class,
-            'metable_id' => $newsletter->id,
+        $newsletter->seoMeta()->create([
             'meta_description' => 'Newsletter summary for the archive card.',
         ]);
 

@@ -4,7 +4,6 @@ namespace App\Services\WordPress;
 
 use App\Models\PressRelease;
 use App\Models\PressReleaseImport;
-use App\Models\SeoMeta;
 use App\Support\BlockContent;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -252,11 +251,8 @@ class PressReleaseImporter
             $pressRelease->featured_image = null;
             $pressRelease->save();
 
-            SeoMeta::query()->updateOrCreate(
-                [
-                    'metable_type' => PressRelease::class,
-                    'metable_id' => $pressRelease->id,
-                ],
+            $pressRelease->seoMeta()->updateOrCreate(
+                [],
                 $this->plannedSeo($post, $blocks, $publishedAt),
             );
 

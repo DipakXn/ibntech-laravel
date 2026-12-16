@@ -115,11 +115,8 @@ class IndustrySeeder extends Seeder
             );
 
             if (! empty($industryData['seo'])) {
-                SeoMeta::query()->updateOrCreate(
-                    [
-                        'metable_type' => Industry::class,
-                        'metable_id' => $industry->id,
-                    ],
+                $industry->seoMeta()->updateOrCreate(
+                    [],
                     [
                         'meta_title' => $industryData['seo']['meta_title'],
                         'meta_description' => $industryData['seo']['meta_description'],

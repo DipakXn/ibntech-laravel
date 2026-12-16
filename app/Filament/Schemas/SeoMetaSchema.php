@@ -3,6 +3,8 @@
 namespace App\Filament\Schemas;
 
 use App\Forms\Components\SpatieMediaLibraryFileUpload;
+use App\Support\Seo\JsonLdScriptEncoder;
+use Closure;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
@@ -178,6 +180,7 @@ class SeoMetaSchema
                             ->label('JSON-LD (raw)')
                             ->rows(6)
                             ->columnSpanFull()
+                            ->rule(self::jsonLdRule())
                             ->visible(fn (): bool => auth()->user()?->isAdministrator() ?? false)
                             ->dehydrated(fn (): bool => auth()->user()?->isAdministrator() ?? false),
                         Toggle::make('schema_generated')
@@ -274,5 +277,18 @@ class SeoMetaSchema
 HTML;
 
         return new HtmlString($html);
+    }
+
+    private static function jsonLdRule(): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail): void {
+            if (! is_string($value) || trim($value) === '') {
+                return;
+            }
+
+            if (! JsonLdScriptEncoder::isValidJsonLd($value)) {
+                $fail('JSON-LD must be valid JSON (object or array).');
+            }
+        };
     }
 }

@@ -1865,13 +1865,7 @@ class WordPressPagesSeeder extends Seeder
                 $payload['robots_max_image_preview'] = null;
             }
 
-            SeoMeta::query()->updateOrCreate(
-                [
-                    'metable_type' => Page::class,
-                    'metable_id' => $page->id,
-                ],
-                $payload
-            );
+            $page->seoMeta()->updateOrCreate([], $payload);
 
             if (array_key_exists('robots_index', $seo)) {
                 Cache::forget("page:{$slug}");

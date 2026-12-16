@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\Page;
-use App\Models\SeoMeta;
 use App\Support\ApplicationUrl;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -167,9 +166,7 @@ class ThankYouPagesTest extends TestCase
             'status' => 'published',
         ]);
 
-        SeoMeta::query()->create([
-            'metable_type' => Page::class,
-            'metable_id' => $page->id,
+        $page->seoMeta()->create([
             'meta_title' => $pageData['seoTitle'],
             'canonical_url' => $pageData['canonical'],
             'robots_index' => 'noindex',

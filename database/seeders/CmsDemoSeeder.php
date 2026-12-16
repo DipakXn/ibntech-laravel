@@ -431,19 +431,13 @@ class CmsDemoSeeder extends Seeder
 
     protected function syncSeoMeta(object $model, array $data): void
     {
-        SeoMeta::query()->updateOrCreate(
-            [
-                'metable_type' => $model::class,
-                'metable_id' => $model->id,
-            ],
-            [
-                'meta_title' => $data['meta_title'] ?? null,
-                'meta_description' => $data['meta_description'] ?? null,
-                'og_title' => $data['og_title'] ?? ($data['meta_title'] ?? null),
-                'og_description' => $data['og_description'] ?? ($data['meta_description'] ?? null),
-                'og_image' => $data['og_image'] ?? null,
-                'canonical_url' => $data['canonical_url'] ?? null,
-            ]
-        );
+        $model->seoMeta()->updateOrCreate([], [
+            'meta_title' => $data['meta_title'] ?? null,
+            'meta_description' => $data['meta_description'] ?? null,
+            'og_title' => $data['og_title'] ?? ($data['meta_title'] ?? null),
+            'og_description' => $data['og_description'] ?? ($data['meta_description'] ?? null),
+            'og_image' => $data['og_image'] ?? null,
+            'canonical_url' => $data['canonical_url'] ?? null,
+        ]);
     }
 }

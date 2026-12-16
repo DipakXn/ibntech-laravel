@@ -147,9 +147,7 @@ class SeoMetaAuthorizationTest extends TestCase
      */
     private function seoMetaFor(Blog $blog, array $attributes = []): SeoMeta
     {
-        return SeoMeta::query()->create(array_merge([
-            'metable_type' => Blog::class,
-            'metable_id' => $blog->id,
+        return $blog->seoMeta()->create(array_merge([
             'meta_title' => 'SEO auth post',
         ], $attributes));
     }

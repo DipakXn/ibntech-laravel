@@ -5,6 +5,7 @@ namespace App\Services\WordPress;
 use App\Models\PressRelease;
 use App\Models\PressReleaseImport;
 use App\Support\BlockContent;
+use App\Support\BlockContent\BlockContentMediaMaintenance;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -222,9 +223,13 @@ class PressReleaseImporter
             return;
         }
 
-        $pressRelease = $this->writePost($post, $publishedAt, $blocks);
+        $pressRelease = app(BlockContentMediaMaintenance::class)->defer(function () use ($post, $publishedAt, $blocks, $featured, $images, $report): PressRelease {
+            $pressRelease = $this->writePost($post, $publishedAt, $blocks);
 
-        $this->importMedia($pressRelease, $featured['url'] ?? null, $images, $report);
+            $this->importMedia($pressRelease, $featured['url'] ?? null, $images, $report);
+
+            return $pressRelease->fresh(['seoMeta', 'media']);
+        });
 
         $report->created++;
         $report->createdSlugs[] = $pressRelease->slug;

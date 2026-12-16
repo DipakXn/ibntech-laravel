@@ -209,7 +209,7 @@ app/
 ├── Mail/
 │   └── LeadReceivedMail.php           # Markdown mailable for lead notifications
 ├── Models/
-│   ├── Concerns/HasBlockContent.php   # Trait: block content casting + media cleanup
+│   ├── Concerns/HasBlockContent.php   # Trait: block content casting; queues media prune + reference sync
 │   ├── Article.php
 │   ├── Blog.php                       # Reference media library implementation
 │   ├── CaseStudy.php
@@ -878,6 +878,8 @@ The `Blog` model is the reference for media library patterns:
 php artisan queue:work --queue=media,default --tries=1 --timeout=900
 ```
 Set `MEDIA_QUEUE_CONNECTION` and `MEDIA_QUEUE=media` in `.env` for dedicated media processing.
+
+Editorial saves dispatch `SyncBlockContentMediaJob` on the `media` queue (config `CMS_BLOCK_CONTENT_MEDIA_QUEUE`) to prune orphaned `content_blocks` files and refresh `media_library_references`. WordPress imports run the same work once per post synchronously. Manual catch-up: `php artisan content-blocks:sync-media --all`.
 
 ### Usage index (library delete protection)
 

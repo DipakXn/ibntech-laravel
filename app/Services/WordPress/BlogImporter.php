@@ -4,6 +4,7 @@ namespace App\Services\WordPress;
 
 use App\Models\Blog;
 use App\Models\BlogImport;
+use App\Support\BlockContent\BlockContentMediaMaintenance;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -121,64 +122,68 @@ class BlogImporter
             ]];
         }
 
-        $blog = DB::transaction(function () use ($post, $mapping, $existingBySlug, $blocks, $report): Blog {
-            $resolved = $this->categories->resolve($post->categoryPaths);
-            $report->addUnmappedCategories($resolved['unmapped']);
+        $blog = app(BlockContentMediaMaintenance::class)->defer(function () use ($post, $mapping, $existingBySlug, $blocks, $report, $converted): Blog {
+            $blog = DB::transaction(function () use ($post, $mapping, $existingBySlug, $blocks, $report): Blog {
+                $resolved = $this->categories->resolve($post->categoryPaths);
+                $report->addUnmappedCategories($resolved['unmapped']);
 
-            $slug = $this->resolveSlug($post, $mapping, $existingBySlug);
-            $publishedAt = $this->publishedAt($post);
+                $slug = $this->resolveSlug($post, $mapping, $existingBySlug);
+                $publishedAt = $this->publishedAt($post);
 
-            if ($mapping) {
-                $blog = $mapping->blog()->firstOrFail();
-                $blog->fill([
-                    'title' => $post->title,
-                    'slug' => $slug,
-                    'template' => 'default',
-                    'content' => $blocks,
-                    'category_id' => $resolved['category']?->id,
-                    'status' => 'published',
-                    'published_at' => $publishedAt,
-                ]);
-                $blog->save();
-            } else {
-                $blog = new Blog;
-                $blog->fill([
-                    'title' => $post->title,
-                    'slug' => $slug,
-                    'template' => 'default',
-                    'content' => $blocks,
-                    'category_id' => $resolved['category']?->id,
-                    'status' => 'published',
-                    'published_at' => $publishedAt,
-                ]);
-                $blog->featured_image = null;
-                $blog->save();
-            }
+                if ($mapping) {
+                    $blog = $mapping->blog()->firstOrFail();
+                    $blog->fill([
+                        'title' => $post->title,
+                        'slug' => $slug,
+                        'template' => 'default',
+                        'content' => $blocks,
+                        'category_id' => $resolved['category']?->id,
+                        'status' => 'published',
+                        'published_at' => $publishedAt,
+                    ]);
+                    $blog->save();
+                } else {
+                    $blog = new Blog;
+                    $blog->fill([
+                        'title' => $post->title,
+                        'slug' => $slug,
+                        'template' => 'default',
+                        'content' => $blocks,
+                        'category_id' => $resolved['category']?->id,
+                        'status' => 'published',
+                        'published_at' => $publishedAt,
+                    ]);
+                    $blog->featured_image = null;
+                    $blog->save();
+                }
 
-            $blog->load('category');
+                $blog->load('category');
 
-            $blog->seoMeta()->updateOrCreate(
-                [],
-                $this->seo->forPost($post, $blog, $blocks, $post->tags),
-            );
+                $blog->seoMeta()->updateOrCreate(
+                    [],
+                    $this->seo->forPost($post, $blog, $blocks, $post->tags),
+                );
 
-            BlogImport::query()->updateOrCreate(
-                ['wordpress_id' => $post->wordpressId],
-                [
-                    'wordpress_guid' => $post->permalink,
-                    'blog_id' => $blog->id,
-                    'source_file' => 'wordpress-blogs.xml',
-                    'source_url' => $post->permalink,
-                    'checksum' => $post->checksum(),
-                    'unmapped_categories' => $resolved['unmapped'] !== [] ? $resolved['unmapped'] : null,
-                    'imported_at' => now(),
-                ],
-            );
+                BlogImport::query()->updateOrCreate(
+                    ['wordpress_id' => $post->wordpressId],
+                    [
+                        'wordpress_guid' => $post->permalink,
+                        'blog_id' => $blog->id,
+                        'source_file' => 'wordpress-blogs.xml',
+                        'source_url' => $post->permalink,
+                        'checksum' => $post->checksum(),
+                        'unmapped_categories' => $resolved['unmapped'] !== [] ? $resolved['unmapped'] : null,
+                        'imported_at' => now(),
+                    ],
+                );
+
+                return $blog->fresh(['category', 'media']);
+            });
+
+            $this->importMedia($blog, $post, $converted['images'], $report, isUpdate: (bool) $mapping);
 
             return $blog->fresh(['category', 'media']);
         });
-
-        $this->importMedia($blog, $post, $converted['images'], $report, isUpdate: (bool) $mapping);
 
         if ($mapping) {
             $report->updated++;

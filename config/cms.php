@@ -19,4 +19,17 @@ return [
         explode(',', (string) env('CMS_LEGACY_SUPER_ADMIN_EMAILS', '')),
     )))),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Block content media maintenance queue
+    |--------------------------------------------------------------------------
+    |
+    | HasBlockContent schedules orphan cleanup and library reference sync on
+    | this queue after editorial saves. WordPress imports run maintenance once
+    | per post synchronously instead.
+    |
+    */
+
+    'block_content_media_queue' => env('CMS_BLOCK_CONTENT_MEDIA_QUEUE', 'media'),
+
 ];

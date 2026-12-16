@@ -218,7 +218,8 @@ app/
 │   ├── Industry.php
 │   ├── LandingPage.php
 │   ├── Lead.php                       # table: form_submissions
-│   ├── Media.php
+│   ├── MediaLibrary.php               # Spatie library host; records use Spatie\MediaLibrary Media
+│   ├── MediaLibraryReference.php      # Media usage index
 │   ├── Newsletter.php
 │   ├── Page.php
 │   ├── PressRelease.php

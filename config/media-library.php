@@ -38,8 +38,7 @@ return [
     'queue_conversions_after_database_commit' => env('QUEUE_CONVERSIONS_AFTER_DB_COMMIT', true),
 
     /*
-     * Be explicit about the model in this project because there is also a
-     * legacy App\Models\Media model in the codebase.
+     * Explicit Spatie media model (Filament and observers resolve this key).
      */
     'media_model' => Media::class,
 

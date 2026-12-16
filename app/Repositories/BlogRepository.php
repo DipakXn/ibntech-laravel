@@ -18,10 +18,12 @@ class BlogRepository
                 $query->whereHas('category', fn ($categoryQuery) => $categoryQuery->where('slug', $categorySlug));
             })
             ->when($search, function ($query) use ($search) {
-                $query->where(function ($searchQuery) use ($search) {
+                $like = '%'.addcslashes($search, '%_\\').'%';
+
+                $query->where(function ($searchQuery) use ($like) {
                     $searchQuery
-                        ->where('title', 'like', "%{$search}%")
-                        ->orWhere('content', 'like', "%{$search}%");
+                        ->where('title', 'like', $like)
+                        ->orWhere('search_plain', 'like', $like);
                 });
             })
             ->latest()

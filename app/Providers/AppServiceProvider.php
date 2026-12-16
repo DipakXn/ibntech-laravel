@@ -19,6 +19,7 @@ use App\Models\SeoMeta;
 use App\Models\Testimonial;
 use App\Models\WebsiteSetting;
 use App\Models\WhitePaper;
+use App\Observers\BlogSearchPlainObserver;
 use App\Observers\ContentSlugRedirectObserver;
 use App\Observers\EditorialCategoryObserver;
 use App\Observers\EditorialPublicationObserver;
@@ -191,6 +192,8 @@ class AppServiceProvider extends ServiceProvider
 
     private function registerEditorialObservers(): void
     {
+        Blog::observe(BlogSearchPlainObserver::class);
+
         foreach (EditorialPublication::models() as $model) {
             $model::observe(EditorialPublicationObserver::class);
             $model::observe(EditorialCategoryObserver::class);

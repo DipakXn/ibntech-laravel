@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use Database\Factories\SeoMetaFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
@@ -11,6 +13,8 @@ use Spatie\MediaLibrary\InteractsWithMedia;
 
 class SeoMeta extends Model implements HasMedia
 {
+    /** @use HasFactory<SeoMetaFactory> */
+    use HasFactory;
     use InteractsWithMedia;
 
     protected $table = 'seo_meta';

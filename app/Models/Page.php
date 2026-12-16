@@ -4,7 +4,9 @@ namespace App\Models;
 
 use App\Models\Concerns\HasPublishedAt;
 use App\Models\Concerns\SoftDeletesContent;
+use Database\Factories\PageFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Spatie\MediaLibrary\HasMedia;
@@ -12,6 +14,8 @@ use Spatie\MediaLibrary\InteractsWithMedia;
 
 class Page extends Model implements HasMedia
 {
+    /** @use HasFactory<PageFactory> */
+    use HasFactory;
     use HasPublishedAt;
     use InteractsWithMedia;
     use SoftDeletesContent;

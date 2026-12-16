@@ -3,11 +3,16 @@
 namespace App\Models;
 
 use App\Support\LeadSource;
+use Database\Factories\LeadFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class Lead extends Model
 {
+    /** @use HasFactory<LeadFactory> */
+    use HasFactory;
+
     protected $table = 'form_submissions';
 
     public const STATUS_NEW = 'new';

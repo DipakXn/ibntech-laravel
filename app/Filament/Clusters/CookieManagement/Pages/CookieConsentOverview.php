@@ -33,7 +33,7 @@ class CookieConsentOverview extends Page
      */
     public function stats(): array
     {
-        $metric = CookieConsentMetric::query()->first();
+        $metric = CookieConsentMetric::singleton();
         $accept = (int) ($metric->accept_all_count ?? 0);
         $reject = (int) ($metric->reject_all_count ?? 0);
         $custom = (int) ($metric->custom_count ?? 0);

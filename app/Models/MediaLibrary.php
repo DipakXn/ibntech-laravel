@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Singleton\SingletonRow;
 use Illuminate\Database\Eloquent\Model;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
@@ -9,6 +10,13 @@ use Spatie\MediaLibrary\InteractsWithMedia;
 class MediaLibrary extends Model implements HasMedia
 {
     use InteractsWithMedia;
+
+    public const SINGLETON_KEY = 'default';
+
+    /** @var list<string> */
+    protected $fillable = [
+        'singleton_key',
+    ];
 
     public function registerMediaCollections(): void
     {
@@ -19,12 +27,9 @@ class MediaLibrary extends Model implements HasMedia
 
     public static function singleton(): self
     {
-        $existing = static::query()->first();
+        /** @var self $library */
+        $library = SingletonRow::firstOrCreate(self::class);
 
-        if ($existing instanceof self) {
-            return $existing;
-        }
-
-        return static::query()->create();
+        return $library;
     }
 }

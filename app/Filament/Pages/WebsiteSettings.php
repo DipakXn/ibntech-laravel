@@ -121,7 +121,7 @@ class WebsiteSettings extends Page
 
     public function getRecord(): ?WebsiteSetting
     {
-        return WebsiteSetting::query()->first();
+        return app(WebsiteSettingService::class)->current();
     }
 
     /**

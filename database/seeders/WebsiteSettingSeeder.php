@@ -12,11 +12,7 @@ class WebsiteSettingSeeder extends Seeder
     {
         $service = app(WebsiteSettingService::class);
 
-        $settings = WebsiteSetting::query()->first();
-
-        if (! $settings) {
-            $settings = WebsiteSetting::query()->create($service->defaultAttributes());
-        }
+        $settings = WebsiteSetting::singleton();
 
         $service->forget();
         $service->syncRobotsTxt($settings);

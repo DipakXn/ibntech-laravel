@@ -24,13 +24,7 @@ class WebsiteSettingService
      */
     public function current(): WebsiteSetting
     {
-        $settings = WebsiteSetting::query()->first();
-
-        if (! $settings) {
-            $settings = WebsiteSetting::query()->create($this->defaultAttributes());
-        }
-
-        return $settings;
+        return WebsiteSetting::singleton();
     }
 
     public function refresh(): WebsiteSetting

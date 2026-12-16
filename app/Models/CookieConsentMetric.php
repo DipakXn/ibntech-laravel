@@ -2,11 +2,16 @@
 
 namespace App\Models;
 
+use App\Support\Singleton\SingletonRow;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 class CookieConsentMetric extends Model
 {
+    public const SINGLETON_KEY = 'default';
+
     protected $fillable = [
+        'singleton_key',
         'accept_all_count',
         'reject_all_count',
         'custom_count',
@@ -23,6 +28,19 @@ class CookieConsentMetric extends Model
         ];
     }
 
+    public static function singleton(): self
+    {
+        /** @var self $metric */
+        $metric = SingletonRow::firstOrCreate(self::class, [
+            'accept_all_count' => 0,
+            'reject_all_count' => 0,
+            'custom_count' => 0,
+            'withdrawal_count' => 0,
+        ]);
+
+        return $metric;
+    }
+
     public static function record(string $action): void
     {
         $column = match ($action) {
@@ -37,17 +55,12 @@ class CookieConsentMetric extends Model
             return;
         }
 
-        $metric = static::query()->first();
+        DB::transaction(function () use ($column): void {
+            static::singleton();
 
-        if (! $metric) {
-            $metric = static::query()->create([
-                'accept_all_count' => 0,
-                'reject_all_count' => 0,
-                'custom_count' => 0,
-                'withdrawal_count' => 0,
-            ]);
-        }
-
-        $metric->increment($column);
+            DB::table('cookie_consent_metrics')
+                ->where('singleton_key', self::SINGLETON_KEY)
+                ->increment($column);
+        });
     }
 }

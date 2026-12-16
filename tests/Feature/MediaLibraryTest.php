@@ -8,13 +8,13 @@ use App\Filament\Resources\MediaLibrary\Pages\ListMediaLibrary;
 use App\Filament\Resources\Pages\Pages\EditPage;
 use App\Models\Blog;
 use App\Models\MediaLibrary;
+use App\Models\MediaLibraryReference;
 use App\Models\Page;
 use App\Models\User;
 use App\Support\MediaLibrary\MediaLibraryAttacher;
 use App\Support\MediaLibrary\MediaLibraryCatalog;
 use App\Support\MediaLibrary\MediaLibraryCopier;
 use App\Support\MediaLibrary\MediaLibraryFileValidator;
-use App\Models\MediaLibraryReference;
 use App\Support\MediaLibrary\MediaLibraryReferencesState;
 use App\Support\MediaLibrary\MediaLibraryUploader;
 use App\Support\MediaLibrary\MediaLibraryUsage;
@@ -677,6 +677,17 @@ class MediaLibraryTest extends TestCase
     private function author(): User
     {
         return User::factory()->create(['role' => User::ROLE_AUTHOR]);
+    }
+
+    public function test_singleton_returns_one_media_library_row(): void
+    {
+        MediaLibrary::query()->delete();
+
+        $first = MediaLibrary::singleton();
+        $second = MediaLibrary::singleton();
+
+        $this->assertSame($first->getKey(), $second->getKey());
+        $this->assertSame(1, MediaLibrary::query()->count());
     }
 
     private function blog(): Blog

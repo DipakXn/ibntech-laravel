@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Services\WebsiteSettingService;
+use App\Support\Singleton\SingletonRow;
 use Illuminate\Database\Eloquent\Model;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
@@ -9,6 +11,8 @@ use Spatie\MediaLibrary\InteractsWithMedia;
 class WebsiteSetting extends Model implements HasMedia
 {
     use InteractsWithMedia;
+
+    public const SINGLETON_KEY = 'default';
 
     protected static function booted(): void
     {
@@ -26,6 +30,7 @@ class WebsiteSetting extends Model implements HasMedia
     }
 
     protected $fillable = [
+        'singleton_key',
         'site_name',
         'organization_name',
         'tagline',
@@ -88,6 +93,17 @@ class WebsiteSetting extends Model implements HasMedia
             'sitemap_custom_urls' => 'array',
             'maintenance_enabled' => 'boolean',
         ];
+    }
+
+    public static function singleton(): self
+    {
+        /** @var self $settings */
+        $settings = SingletonRow::firstOrCreate(
+            self::class,
+            app(WebsiteSettingService::class)->defaultAttributes(),
+        );
+
+        return $settings;
     }
 
     public function registerMediaCollections(): void

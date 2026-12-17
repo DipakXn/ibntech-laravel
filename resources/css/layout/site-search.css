@@ -516,6 +516,29 @@ html.site-search-open body {
     text-align: center;
 }
 
+.site-search-ellipsis::after {
+    display: inline-block;
+    width: 1.15em;
+    text-align: left;
+    content: '';
+    animation: site-search-ellipsis 1.2s steps(1, end) infinite;
+}
+
+@keyframes site-search-ellipsis {
+    0% { content: ''; }
+    25% { content: '.'; }
+    50% { content: '..'; }
+    75%,
+    100% { content: '...'; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .site-search-ellipsis::after {
+        content: '...';
+        animation: none;
+    }
+}
+
 .site-search-empty strong {
     display: block;
     color: #2e2e80;

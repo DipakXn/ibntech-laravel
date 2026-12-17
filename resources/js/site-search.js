@@ -134,10 +134,19 @@ const paintSelection = (container, selected) => {
     });
 };
 
+const searchingLabel = () => {
+    const label = document.createElement('span');
+    label.className = 'site-search-ellipsis';
+    label.textContent = 'Searching';
+    label.setAttribute('aria-label', 'Searching');
+
+    return label;
+};
+
 const searchingStatus = () => {
     const status = document.createElement('p');
     status.className = 'site-search-status';
-    status.textContent = 'Searching…';
+    status.append(searchingLabel());
 
     return status;
 };
@@ -300,10 +309,6 @@ const render = (surface, { preserveScroll = false, anchorIndex = null } = {}) =>
     }
 
     const footerText = () => {
-        if (state.loading && items.length === 0) {
-            return 'Searching…';
-        }
-
         if (!hasQuery && items.length === 0) {
             return 'Showing published resources across IBN Tech';
         }
@@ -311,16 +316,26 @@ const render = (surface, { preserveScroll = false, anchorIndex = null } = {}) =>
         return countLabel(query, state.total);
     };
 
+    const fillCount = (count) => {
+        if (state.loading && items.length === 0) {
+            count.replaceChildren(searchingLabel());
+
+            return;
+        }
+
+        count.textContent = footerText();
+    };
+
     if (surface === 'drawer') {
         const count = document.createElement('div');
         count.className = 'site-search-drawer__count';
-        count.textContent = footerText();
+        fillCount(count);
         container.append(count);
     } else {
         const count = document.querySelector('[data-site-search-count="modal"]');
 
         if (count) {
-            count.textContent = footerText();
+            fillCount(count);
         }
     }
 

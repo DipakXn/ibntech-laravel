@@ -14,7 +14,7 @@
     "isDynamicEntry": true
   },
   "resources/css/app.css": {
-    "file": "assets/app-C944u9DV.css",
+    "file": "assets/app-BtIFQj4g.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "name": "app",
@@ -23,7 +23,7 @@
     ]
   },
   "resources/css/filament/admin/theme.css": {
-    "file": "assets/theme-DM1Ls5ic.css",
+    "file": "assets/theme-DiUD7wjP.css",
     "src": "resources/css/filament/admin/theme.css",
     "isEntry": true,
     "name": "theme",
@@ -2442,7 +2442,7 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-zK4ZNpMU.js",
+    "file": "assets/app-BFxO5Hpx.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,

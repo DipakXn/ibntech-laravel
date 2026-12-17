@@ -256,6 +256,7 @@
 .site-ibn-navbar .calls-sec {
     display: flex;
     align-items: center;
+    gap: 0.65rem;
 }
 
 .site-ibn-navbar .Bookmeeting1 {

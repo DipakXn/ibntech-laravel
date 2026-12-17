@@ -1,5 +1,6 @@
 import './bootstrap';
 import './cookie-consent';
+import { initSiteSearch } from './site-search';
 import './smooth-scroll-to-section';
 import intlTelInput from 'intl-tel-input';
 
@@ -260,6 +261,8 @@ const initSiteNavbar = () => {
             return;
         }
 
+        document.dispatchEvent(new CustomEvent('site-nav:closed'));
+
         navbarNav.setAttribute('inert', '');
 
         if (!isDesktop()) {
@@ -477,6 +480,10 @@ const initSiteNavbar = () => {
         }
 
         if (!isDesktop() && header.classList.contains('is-open')) {
+            if (navbarNav.classList.contains('is-searching')) {
+                return;
+            }
+
             setMobileOpen(false);
             navbarToggler.focus();
             return;
@@ -499,7 +506,7 @@ const initSiteNavbar = () => {
             return;
         }
 
-        const focusable = [...header.querySelectorAll('a[href], button, [tabindex="0"]')].filter((node) => {
+        const focusable = [...header.querySelectorAll('a[href], button, input:not([type="hidden"]), textarea, select, [tabindex="0"]')].filter((node) => {
             if (node.hidden || node.closest('[inert]') || node.getAttribute('aria-hidden') === 'true') {
                 return false;
             }
@@ -1777,6 +1784,7 @@ const initAdminToolbar = () => {
 const initApp = () => {
     initAdminToolbar();
     initSiteNavbar();
+    initSiteSearch();
     initContactModalTriggers();
     initBlogContactModalAutoOpen();
     initConsentTooltips();
@@ -1820,6 +1828,7 @@ document.addEventListener('livewire:navigated', () => {
     clearBlogContactModalAutoTimer();
     initAdminToolbar();
     initSiteNavbar();
+    initSiteSearch();
     initContactModalTriggers();
     initBlogContactModalAutoOpen();
     initConsentTooltips();

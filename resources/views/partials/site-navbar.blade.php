@@ -25,6 +25,32 @@
     </div>
 
     <ul class="navbar-nav" id="navbarNav">
+      <li class="site-search-drawer">
+        <div class="site-search-drawer__bar" role="search">
+          <span class="site-search-drawer__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+          </span>
+          <label class="sr-only" for="drawer-site-search">Search the website</label>
+          <input
+            id="drawer-site-search"
+            class="site-search-drawer__input"
+            type="text"
+            autocomplete="off"
+            autocorrect="off"
+            spellcheck="false"
+            placeholder="Search Blogs, Articles, Case Studies, White Papers, Industries & Pages..."
+            data-site-search-input="drawer"
+          >
+          <button type="button" class="site-search-drawer__clear" data-site-search-clear="drawer" hidden aria-label="Back to menu">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+        <div class="site-search-drawer__results" data-site-search-results="drawer" hidden></div>
+      </li>
 
       <li class="nav-item dropdown has-megamenu">
         <a class="nav-link dropdown-toggle" href="#" role="button" aria-haspopup="true" aria-expanded="false" onclick="event.preventDefault();">
@@ -1135,6 +1161,17 @@
 
     <div class="d-none d-sm-block">
       <div class="calls-sec">
+        <button
+          type="button"
+          class="site-search-trigger"
+          data-site-search-open
+          aria-label="Open website-wide search"
+          title="Search website (Ctrl+K)"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+        </button>
         <a class="Bookmeeting" href="javascript:void(0)" data-contact-modal-trigger>
           <span>Get In Touch</span>
           <i class="fa-solid fa-paper-plane Bookmeeting__icon" aria-hidden="true"></i>

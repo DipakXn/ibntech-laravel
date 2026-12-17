@@ -6,7 +6,6 @@ use App\Http\Controllers\BlogController;
 use App\Http\Controllers\CaseStudyController;
 use App\Http\Controllers\CmsPreviewController;
 use App\Http\Controllers\CookieConsentMetricController;
-use App\Http\Middleware\EnsureCookieConsentMetricsRequest;
 use App\Http\Controllers\EbookController;
 use App\Http\Controllers\IndustryController;
 use App\Http\Controllers\LandingPageController;
@@ -14,7 +13,9 @@ use App\Http\Controllers\NewsletterController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\PressReleaseController;
 use App\Http\Controllers\SitemapController;
+use App\Http\Controllers\SiteSearchController;
 use App\Http\Controllers\WhitePaperController;
+use App\Http\Middleware\EnsureCookieConsentMetricsRequest;
 use App\Services\WebsiteSettingService;
 use App\Support\Sitemap\SitemapType;
 use Illuminate\Support\Facades\Route;
@@ -79,11 +80,15 @@ Route::get('/lp/{slug}', [LandingPageController::class, 'show'])->name('landing-
 Route::get('/newsletter', [NewsletterController::class, 'index'])->name('newsletters.index');
 Route::get('/newsletter/{slug}', [NewsletterController::class, 'show'])->name('newsletters.show');
 
+Route::get('/search', SiteSearchController::class)
+    ->middleware('throttle:60,1')
+    ->name('site-search');
+
 Route::get('/preview/{type}/{id}', [CmsPreviewController::class, 'show'])
     ->whereIn('type', CmsPreviewType::values())
     ->where('id', '[0-9]+')
     ->name('cms.preview.show');
 
 Route::get('/{slug}', [PageController::class, 'show'])
-    ->where('slug', '^(?!admin$|article$|blog$|case-study$|ebook$|ibn-tech-cms-login$|industry$|lp$|newsletter$|pressrelease$|press-releases$|preview$|whitepapers$|livewire$|storage$|up$|sitemap(?:_index)?\\.xml$|(?:page|post|category|article|case-study|ebook|white-paper|press-release|industry|lp|newsletter|custom)-sitemap\\d*\\.xml$).+')
+    ->where('slug', '^(?!admin$|article$|blog$|case-study$|ebook$|ibn-tech-cms-login$|industry$|lp$|newsletter$|pressrelease$|press-releases$|preview$|search$|whitepapers$|livewire$|storage$|up$|sitemap(?:_index)?\\.xml$|(?:page|post|category|article|case-study|ebook|white-paper|press-release|industry|lp|newsletter|custom)-sitemap\\d*\\.xml$).+')
     ->name('page.show');

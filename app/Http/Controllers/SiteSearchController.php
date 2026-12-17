@@ -13,6 +13,7 @@ class SiteSearchController extends Controller
     {
         $validator = Validator::make($request->query(), [
             'q' => ['nullable', 'string', 'max:120'],
+            'page' => ['nullable', 'integer', 'min:1'],
         ]);
 
         if ($validator->fails()) {
@@ -21,6 +22,11 @@ class SiteSearchController extends Controller
             ], 422);
         }
 
-        return response()->json($search->search($validator->validated()['q'] ?? null));
+        $validated = $validator->validated();
+
+        return response()->json($search->search(
+            $validated['q'] ?? null,
+            (int) ($validated['page'] ?? 1),
+        ));
     }
 }

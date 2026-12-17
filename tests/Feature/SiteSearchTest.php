@@ -8,8 +8,10 @@ use App\Models\CaseStudy;
 use App\Models\Industry;
 use App\Models\Page;
 use App\Models\WhitePaper;
+use App\Services\SiteSearchService;
 use App\Support\EditorialPublication;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
 
 class SiteSearchTest extends TestCase
@@ -21,6 +23,7 @@ class SiteSearchTest extends TestCase
         parent::setUp();
 
         $this->withoutVite();
+        Cache::flush();
     }
 
     public function test_search_returns_json_for_published_content_and_skips_hidden_records(): void
@@ -142,5 +145,118 @@ class SiteSearchTest extends TestCase
         $this->assertStringContainsString('id="site-search-modal"', $html);
         $this->assertStringContainsString('data-search-url="'.route('site-search').'"', $html);
         $this->assertStringNotContainsString('action="'.route('site-search').'"', $html);
+        $this->assertStringContainsString('placeholder="Search..."', $html);
+        $this->assertStringNotContainsString('Search Blogs, Articles, Case Studies, White Papers, Industries & Pages...', $html);
+    }
+
+    public function test_search_lists_the_current_popular_topics(): void
+    {
+        $this->getJson('/search/')
+            ->assertOk()
+            ->assertJsonPath('popular', [
+                'VAPT',
+                'SOC',
+                'Cloud',
+                'DevSecOps',
+                'Microsoft 365',
+                'AI',
+                'SAP',
+                'Bookkeeping',
+                'CFO',
+                'Payroll',
+                'Tax',
+                'Civil',
+                'Fund',
+            ])
+            ->assertJsonPath('popular', SiteSearchService::POPULAR)
+            ->assertJsonPath('page', 1)
+            ->assertJsonPath('per_page', 20)
+            ->assertJsonPath('has_more', false);
+    }
+
+    public function test_search_pages_past_the_first_twenty_matches(): void
+    {
+        foreach (range(1, 21) as $index) {
+            Blog::factory()->published()->create([
+                'title' => "Paginationtoken result {$index}",
+                'slug' => "paginationtoken-result-{$index}",
+                'published_at' => now()->subMinutes(22 - $index),
+                'content' => [
+                    [
+                        'type' => 'paragraph',
+                        'data' => ['content' => '<p>Paginationtoken body.</p>'],
+                    ],
+                ],
+            ]);
+        }
+
+        $page1 = $this->getJson('/search/?q=Paginationtoken&page=1')
+            ->assertOk()
+            ->assertJsonPath('per_page', 20)
+            ->assertJsonPath('total', 21)
+            ->assertJsonPath('has_more', true)
+            ->assertJsonCount(20, 'results')
+            ->assertJsonPath('results.0.title', 'Paginationtoken result 21')
+            ->assertJsonPath('results.19.title', 'Paginationtoken result 2');
+
+        $page2 = $this->getJson('/search/?q=Paginationtoken&page=2')
+            ->assertOk()
+            ->assertJsonPath('page', 2)
+            ->assertJsonPath('total', 21)
+            ->assertJsonPath('has_more', false)
+            ->assertJsonCount(1, 'results')
+            ->assertJsonPath('results.0.title', 'Paginationtoken result 1');
+
+        $ids = collect($page1->json('results'))
+            ->pluck('id')
+            ->merge(collect($page2->json('results'))->pluck('id'));
+
+        $this->assertCount(21, $ids->unique());
+
+        $this->getJson('/search/?q=Paginationtoken&page=3')
+            ->assertOk()
+            ->assertJsonPath('total', 21)
+            ->assertJsonPath('has_more', false)
+            ->assertJsonCount(0, 'results');
+
+        $this->getJson('/search/?page=0')->assertStatus(422);
+    }
+
+    public function test_short_tokens_match_whole_words_only(): void
+    {
+        $paragraph = [
+            [
+                'type' => 'paragraph',
+                'data' => ['content' => '<p>Notes for the consulting team.</p>'],
+            ],
+        ];
+
+        Blog::factory()->published()->create([
+            'title' => 'AI consulting guide',
+            'slug' => 'ai-consulting-guide',
+            'content' => $paragraph,
+        ]);
+        Blog::factory()->published()->create([
+            'title' => 'AI-powered security',
+            'slug' => 'ai-powered-security',
+            'content' => $paragraph,
+        ]);
+        Blog::factory()->published()->create([
+            'title' => 'Email delivery notes',
+            'slug' => 'email-delivery-notes',
+            'content' => $paragraph,
+        ]);
+        Blog::factory()->published()->create([
+            'title' => 'Available resources',
+            'slug' => 'available-resources',
+            'content' => $paragraph,
+        ]);
+
+        $titles = collect($this->getJson('/search/?q=AI')->assertOk()->json('results'))->pluck('title');
+
+        $this->assertTrue($titles->contains('AI consulting guide'));
+        $this->assertTrue($titles->contains('AI-powered security'));
+        $this->assertFalse($titles->contains('Email delivery notes'));
+        $this->assertFalse($titles->contains('Available resources'));
     }
 }

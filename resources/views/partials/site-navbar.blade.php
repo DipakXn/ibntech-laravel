@@ -40,7 +40,7 @@
             autocomplete="off"
             autocorrect="off"
             spellcheck="false"
-            placeholder="Search Blogs, Articles, Case Studies, White Papers, Industries & Pages..."
+            placeholder="Search..."
             data-site-search-input="drawer"
           >
           <button type="button" class="site-search-drawer__clear" data-site-search-clear="drawer" hidden aria-label="Back to menu">
@@ -49,7 +49,7 @@
             </svg>
           </button>
         </div>
-        <div class="site-search-drawer__results" data-site-search-results="drawer" hidden></div>
+        <div class="site-search-drawer__results" data-site-search-results="drawer" hidden aria-live="polite" aria-busy="false"></div>
       </li>
 
       <li class="nav-item dropdown has-megamenu">

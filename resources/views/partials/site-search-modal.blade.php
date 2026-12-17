@@ -27,7 +27,7 @@
                 autocomplete="off"
                 autocorrect="off"
                 spellcheck="false"
-                placeholder="Search Blogs, Articles, Case Studies, White Papers, Industries & Pages..."
+                placeholder="Search..."
                 data-site-search-input="modal"
             >
             <button type="button" class="site-search-modal__clear" data-site-search-clear="modal" hidden aria-label="Clear search query">
@@ -44,7 +44,7 @@
             </button>
         </div>
 
-        <div class="site-search-modal__results" data-site-search-results="modal"></div>
+        <div class="site-search-modal__results" data-site-search-results="modal" aria-live="polite" aria-busy="false"></div>
 
         <div class="site-search-modal__footer">
             <div class="site-search-modal__keys">

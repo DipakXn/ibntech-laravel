@@ -148,6 +148,10 @@ html.site-search-open body {
     font-size: 16px;
 }
 
+.site-search-modal__input {
+    font-size: 15px;
+}
+
 .site-search-modal__input::placeholder,
 .site-search-drawer__input::placeholder {
     color: #94a3b8;
@@ -526,6 +530,28 @@ html.site-search-open body {
     font-weight: 600;
     text-decoration: underline;
     cursor: pointer;
+}
+
+.site-search-more {
+    display: block;
+    width: calc(100% - 2rem);
+    margin: 0.75rem 1rem 1rem;
+    padding: 0.55rem 0.75rem;
+    border: 1px solid #e2e8f0;
+    border-radius: 999px;
+    background: #fff;
+    color: #2e2e80;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.site-search-more:hover,
+.site-search-more:focus-visible {
+    border-color: #2e2e80;
+    background: #2e2e80;
+    color: #fff;
 }
 
 .site-search-drawer {

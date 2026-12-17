@@ -1,11 +1,18 @@
 const DESKTOP_QUERY = '(min-width: 992px)';
 const FALLBACK_POPULAR = [
-    'VAPT Audit',
-    'ISO 27001',
-    'SOC Services',
-    'Cloud Migration',
-    'Accounts Payable',
-    'Hedge Fund BPO',
+    'VAPT',
+    'SOC',
+    'Cloud',
+    'DevSecOps',
+    'Microsoft 365',
+    'AI',
+    'SAP',
+    'Bookkeeping',
+    'CFO',
+    'Payroll',
+    'Tax',
+    'Civil',
+    'Fund',
 ];
 
 const CATEGORY_ICONS = {
@@ -17,9 +24,25 @@ const CATEGORY_ICONS = {
     Pages: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>',
 };
 
+const freshSurface = () => ({
+    query: '',
+    fetchedQuery: null,
+    results: [],
+    total: 0,
+    page: 1,
+    hasMore: false,
+    selected: 0,
+    request: 0,
+    timer: 0,
+    controller: null,
+    loading: false,
+    loadingMore: false,
+    error: '',
+});
+
 const surfaces = {
-    modal: { query: '', results: [], selected: 0, request: 0, timer: 0 },
-    drawer: { query: '', results: [], selected: 0, request: 0, timer: 0 },
+    modal: freshSurface(),
+    drawer: freshSurface(),
 };
 
 let previouslyFocused = null;
@@ -111,7 +134,40 @@ const paintSelection = (container, selected) => {
     });
 };
 
-const render = (surface) => {
+const searchingStatus = () => {
+    const status = document.createElement('p');
+    status.className = 'site-search-status';
+    status.textContent = 'Searching…';
+
+    return status;
+};
+
+const appendTopics = (container, state) => {
+    const topics = document.createElement('div');
+    topics.className = 'site-search-topics';
+    const label = document.createElement('div');
+    label.className = 'site-search-topics__label';
+    label.textContent = 'Quick Searches & Popular Topics';
+    const list = document.createElement('div');
+    list.className = 'site-search-topics__list';
+
+    (state.popular || FALLBACK_POPULAR).forEach((topic) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'site-search-chip';
+        button.dataset.searchTopic = topic;
+        button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>';
+        const text = document.createElement('span');
+        text.textContent = topic;
+        button.append(text);
+        list.append(button);
+    });
+
+    topics.append(label, list);
+    container.append(topics);
+};
+
+const render = (surface, { preserveScroll = false, anchorIndex = null } = {}) => {
     const container = resultsFor(surface);
     const state = surfaces[surface];
 
@@ -123,6 +179,7 @@ const render = (surface) => {
     const hasQuery = query.trim().length > 0;
     const items = state.results;
     container.replaceChildren();
+    container.setAttribute('aria-busy', state.loading ? 'true' : 'false');
 
     const clearButton = clearButtonFor(surface);
 
@@ -131,38 +188,24 @@ const render = (surface) => {
     }
 
     if (!hasQuery) {
-        const topics = document.createElement('div');
-        topics.className = 'site-search-topics';
-        const label = document.createElement('div');
-        label.className = 'site-search-topics__label';
-        label.textContent = 'Quick Searches & Popular Topics';
-        const list = document.createElement('div');
-        list.className = 'site-search-topics__list';
-
-        (state.popular || FALLBACK_POPULAR).forEach((topic) => {
-            const button = document.createElement('button');
-            button.type = 'button';
-            button.className = 'site-search-chip';
-            button.dataset.searchTopic = topic;
-            button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>';
-            const text = document.createElement('span');
-            text.textContent = topic;
-            button.append(text);
-            list.append(button);
-        });
-
-        topics.append(label, list);
-        container.append(topics);
+        appendTopics(container, state);
     }
 
-    if (hasQuery && items.length === 0) {
+    if (state.loading && items.length === 0) {
+        container.append(searchingStatus());
+    } else if (state.error && items.length === 0) {
+        const status = document.createElement('p');
+        status.className = 'site-search-status';
+        status.textContent = state.error;
+        container.append(status);
+    } else if (hasQuery && items.length === 0) {
         const empty = document.createElement('div');
         empty.className = 'site-search-empty';
         const title = document.createElement('strong');
         title.textContent = `No matching results found for "${query}"`;
         const note = document.createElement('p');
         note.append('Try searching for broader keywords like ');
-        ['Cybersecurity', 'Cloud'].forEach((topic, index) => {
+        ['Cloud', 'Payroll'].forEach((topic, index) => {
             if (index === 1) {
                 note.append(' or ');
             }
@@ -179,7 +222,7 @@ const render = (surface) => {
     } else if (items.length > 0) {
         const heading = document.createElement('div');
         heading.className = 'site-search-label';
-        heading.textContent = hasQuery ? `Matching Results (${items.length})` : 'Featured & Recent Publications';
+        heading.textContent = hasQuery ? `Matching Results (${state.total})` : 'Featured & Recent Publications';
         container.append(heading);
 
         items.forEach((item, index) => {
@@ -238,21 +281,55 @@ const render = (surface) => {
             link.append(badge, body, arrow);
             container.append(link);
         });
+
+        if (state.error) {
+            const status = document.createElement('p');
+            status.className = 'site-search-status';
+            status.textContent = state.error;
+            container.append(status);
+        } else if (state.loadingMore) {
+            container.append(searchingStatus());
+        } else if (hasQuery && state.hasMore) {
+            const more = document.createElement('button');
+            more.type = 'button';
+            more.className = 'site-search-more';
+            more.dataset.searchMore = surface;
+            more.textContent = 'Load more';
+            container.append(more);
+        }
     }
+
+    const footerText = () => {
+        if (state.loading && items.length === 0) {
+            return 'Searching…';
+        }
+
+        if (!hasQuery && items.length === 0) {
+            return 'Showing published resources across IBN Tech';
+        }
+
+        return countLabel(query, state.total);
+    };
 
     if (surface === 'drawer') {
         const count = document.createElement('div');
         count.className = 'site-search-drawer__count';
-        count.textContent = countLabel(query, items.length);
+        count.textContent = footerText();
         container.append(count);
     } else {
         const count = document.querySelector('[data-site-search-count="modal"]');
 
         if (count) {
-            count.textContent = hasQuery || items.length > 0
-                ? countLabel(query, items.length)
-                : 'Showing published resources across IBN Tech';
+            count.textContent = footerText();
         }
+    }
+
+    if (preserveScroll) {
+        if (anchorIndex !== null) {
+            container.querySelector(`[data-result-index="${anchorIndex}"]`)?.scrollIntoView({ block: 'nearest' });
+        }
+
+        return;
     }
 
     const selected = container.querySelector(`[data-result-index="${state.selected}"]`);
@@ -261,7 +338,7 @@ const render = (surface) => {
 
 const endpoint = () => modal()?.dataset.searchUrl || '';
 
-const fetchResults = async (surface) => {
+const fetchResults = async (surface, { append = false } = {}) => {
     const state = surfaces[surface];
     const url = endpoint();
 
@@ -269,12 +346,34 @@ const fetchResults = async (surface) => {
         return;
     }
 
+    state.controller?.abort();
+    const controller = new AbortController();
+    state.controller = controller;
     const request = ++state.request;
+    const query = state.query.trim();
+    const replacing = !append && state.fetchedQuery !== query;
+
+    if (replacing) {
+        state.page = 1;
+        state.results = [];
+        state.total = 0;
+        state.hasMore = false;
+        state.selected = 0;
+    }
+
+    const page = append ? state.page : 1;
+    state.loading = true;
+    state.loadingMore = append;
+    state.error = '';
+    render(surface, { preserveScroll: append });
+
     const target = new URL(url, window.location.href);
 
-    if (state.query.trim()) {
-        target.searchParams.set('q', state.query.trim());
+    if (query) {
+        target.searchParams.set('q', query);
     }
+
+    target.searchParams.set('page', String(page));
 
     try {
         const response = await fetch(target, {
@@ -282,6 +381,7 @@ const fetchResults = async (surface) => {
                 Accept: 'application/json',
             },
             credentials: 'same-origin',
+            signal: controller.signal,
         });
 
         if (!response.ok) {
@@ -294,30 +394,43 @@ const fetchResults = async (surface) => {
             return;
         }
 
-        state.results = Array.isArray(payload.results) ? payload.results : [];
+        const incoming = Array.isArray(payload.results) ? payload.results : [];
+        const previousLength = state.results.length;
+        state.results = append ? state.results.concat(incoming) : incoming;
         state.popular = Array.isArray(payload.popular) ? payload.popular : FALLBACK_POPULAR;
+        state.total = Number.isFinite(Number(payload.total)) ? Number(payload.total) : state.results.length;
+        state.hasMore = Boolean(payload.has_more);
+        state.page = Number.isFinite(Number(payload.page)) ? Number(payload.page) : page;
+        state.fetchedQuery = query;
+        state.loading = false;
+        state.loadingMore = false;
 
         if (state.selected >= state.results.length) {
             state.selected = 0;
         }
 
-        render(surface);
-    } catch {
-        if (request !== state.request) {
+        render(surface, {
+            preserveScroll: append,
+            anchorIndex: append ? previousLength : null,
+        });
+    } catch (error) {
+        if (error?.name === 'AbortError' || request !== state.request) {
             return;
         }
 
-        const container = resultsFor(surface);
+        state.loading = false;
+        state.loadingMore = false;
+        state.error = 'Search is unavailable right now. Please try again.';
 
-        if (!container) {
-            return;
+        if (append) {
+            state.page = Math.max(1, state.page - 1);
+        } else {
+            state.results = [];
+            state.total = 0;
+            state.hasMore = false;
         }
 
-        container.replaceChildren();
-        const status = document.createElement('p');
-        status.className = 'site-search-status';
-        status.textContent = 'Search is unavailable right now. Please try again.';
-        container.append(status);
+        render(surface, { preserveScroll: append });
     }
 };
 
@@ -425,9 +538,17 @@ const resetDrawer = () => {
     const state = surfaces.drawer;
 
     window.clearTimeout(state.timer);
+    state.controller?.abort();
     state.query = '';
+    state.fetchedQuery = null;
     state.results = [];
+    state.total = 0;
+    state.page = 1;
+    state.hasMore = false;
     state.selected = 0;
+    state.loading = false;
+    state.loadingMore = false;
+    state.error = '';
     state.request += 1;
     nav?.classList.remove('is-searching');
 
@@ -437,6 +558,7 @@ const resetDrawer = () => {
 
     if (results) {
         results.hidden = true;
+        results.setAttribute('aria-busy', 'false');
         results.replaceChildren();
     }
 
@@ -557,16 +679,44 @@ const onKeydown = (event) => {
     }
 
     if (event.key === 'Enter' && !event.target?.closest('a.site-search-hit, button')) {
-        if (surfaces[surface].results.length === 0) {
+        const state = surfaces[surface];
+        const current = (inputFor(surface)?.value ?? state.query).trim();
+        const committed = state.fetchedQuery === current && !state.loading;
+
+        event.preventDefault();
+
+        if (!committed) {
+            setQuery(surface, inputFor(surface)?.value ?? state.query, true);
+
             return;
         }
 
-        event.preventDefault();
+        if (state.results.length === 0) {
+            return;
+        }
+
         openSelected(surface);
     }
 };
 
 const onClick = (event) => {
+    const more = event.target.closest('[data-search-more]');
+
+    if (more) {
+        event.preventDefault();
+        const surface = more.dataset.searchMore === 'drawer' ? 'drawer' : 'modal';
+        const state = surfaces[surface];
+
+        if (state.loading || !state.hasMore) {
+            return;
+        }
+
+        state.page += 1;
+        fetchResults(surface, { append: true });
+
+        return;
+    }
+
     const topic = event.target.closest('[data-search-topic]');
 
     if (topic) {

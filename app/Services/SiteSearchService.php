@@ -12,34 +12,89 @@ use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 class SiteSearchService
 {
     public const POPULAR = [
-        'VAPT Audit',
-        'ISO 27001',
-        'SOC Services',
-        'Cloud Migration',
-        'Accounts Payable',
-        'Hedge Fund BPO',
+        'VAPT',
+        'SOC',
+        'Cloud',
+        'DevSecOps',
+        'Microsoft 365',
+        'AI',
+        'SAP',
+        'Bookkeeping',
+        'CFO',
+        'Payroll',
+        'Tax',
+        'Civil',
+        'Fund',
     ];
 
     private const EMPTY_LIMIT = 12;
 
-    private const SEARCH_LIMIT = 20;
+    private const PER_PAGE = 20;
 
     /**
-     * @return array{query: string, popular: list<string>, results: list<array{id: string, category: string, title: string, snippet: string, url: string, path: string, meta: string}>}
+     * Characters that should not glue a short token to a neighboring word.
+     * Replaced with spaces before the SQLite boundary check.
+     *
+     * @var list<string>
      */
-    public function search(?string $query): array
+    private const BOUNDARY_SEPARATORS = [
+        '-', '_', '/', '\\', ',', '.', ':', ';', '(', ')', '"', "'", '+', '&', '|', '?', '!', '[', ']', '{', '}', "\n", "\r", "\t", '—', '–',
+    ];
+
+    /**
+     * @return array{query: string, popular: list<string>, results: list<array{id: string, category: string, title: string, snippet: string, url: string, path: string, meta: string}>, page: int, per_page: int, total: int, has_more: bool}
+     */
+    public function search(?string $query, int $page = 1): array
     {
         $query = trim((string) $query);
+        $page = max(1, $page);
         $words = $this->words($query);
+        $cacheKey = 'site-search:'.sha1($this->cacheIdentity($words).'|'.$page);
 
+        $payload = Cache::remember($cacheKey, 60, function () use ($words, $page): array {
+            if ($words === []) {
+                $results = $this->recent();
+
+                return $this->envelope($results, 1, count($results), false);
+            }
+
+            return $this->paginatedMatches($words, $page);
+        });
+
+        return array_merge($payload, ['query' => $query]);
+    }
+
+    /**
+     * @param  list<string>  $words
+     */
+    private function cacheIdentity(array $words): string
+    {
+        return implode(' ', array_map(
+            fn (string $word): string => mb_strtolower($word),
+            $words,
+        ));
+    }
+
+    /**
+     * @param  list<array{id: string, category: string, title: string, snippet: string, url: string, path: string, meta: string}>  $results
+     * @return array{query: string, popular: list<string>, results: list<array{id: string, category: string, title: string, snippet: string, url: string, path: string, meta: string}>, page: int, per_page: int, total: int, has_more: bool}
+     */
+    private function envelope(array $results, int $page, int $total, bool $hasMore): array
+    {
         return [
-            'query' => $query,
+            'query' => '',
             'popular' => self::POPULAR,
-            'results' => $words === [] ? $this->recent() : $this->matches($words),
+            'results' => $results,
+            'page' => $page,
+            'per_page' => self::PER_PAGE,
+            'total' => $total,
+            'has_more' => $hasMore,
         ];
     }
 
@@ -82,33 +137,99 @@ class SiteSearchService
 
     /**
      * @param  list<string>  $words
-     * @return list<array{id: string, category: string, title: string, snippet: string, url: string, path: string, meta: string}>
+     * @return array{query: string, popular: list<string>, results: list<array{id: string, category: string, title: string, snippet: string, url: string, path: string, meta: string}>, page: int, per_page: int, total: int, has_more: bool}
      */
-    private function matches(array $words): array
+    private function paginatedMatches(array $words, int $page): array
+    {
+        $ranked = $this->rankedCandidates($words);
+        $total = count($ranked);
+        $offset = ($page - 1) * self::PER_PAGE;
+        $slice = array_slice($ranked, $offset, self::PER_PAGE);
+
+        return $this->envelope(
+            $this->hydrate($slice),
+            $page,
+            $total,
+            $offset + count($slice) < $total,
+        );
+    }
+
+    /**
+     * @param  list<string>  $words
+     * @return list<array{source: int, id: int|string, title: string, sort: int}>
+     */
+    private function rankedCandidates(array $words): array
     {
         $rows = [];
 
-        foreach ($this->sources() as $source) {
-            $query = $this->baseQuery($source['model']);
+        foreach ($this->sources() as $index => $source) {
+            $modelClass = $source['model'];
+            $key = (new $modelClass)->getKeyName();
+            $query = $this->excludeHidden($modelClass::query()->published())
+                ->select([$key, 'title', 'published_at', 'created_at']);
             $this->constrain($query, $source['columns'], $words, $source['seo']);
 
-            foreach ($query->latest('published_at')->limit(self::SEARCH_LIMIT)->get() as $model) {
-                $rows[] = $this->present($model, $source);
+            foreach ($query->get() as $model) {
+                $rows[] = [
+                    'source' => $index,
+                    'id' => (int) $model->getKey(),
+                    'title' => (string) $model->getAttribute('title'),
+                    'sort' => $this->sortKey($model),
+                ];
             }
         }
 
         usort($rows, function (array $a, array $b) use ($words): int {
-            $aTitle = $this->titleHasAllWords($a['title'], $words);
-            $bTitle = $this->titleHasAllWords($b['title'], $words);
+            $aTitle = $this->titleHasAllWords($a['title'], $words) ? 1 : 0;
+            $bTitle = $this->titleHasAllWords($b['title'], $words) ? 1 : 0;
 
-            if ($aTitle !== $bTitle) {
-                return $aTitle ? -1 : 1;
-            }
-
-            return $b['sort'] <=> $a['sort'];
+            return [$bTitle, $b['sort'], $b['id'], $b['source']] <=> [$aTitle, $a['sort'], $a['id'], $a['source']];
         });
 
-        return $this->withoutSort(array_slice($rows, 0, self::SEARCH_LIMIT));
+        return $rows;
+    }
+
+    /**
+     * @param  list<array{source: int, id: int|string, title: string, sort: int}>  $slice
+     * @return list<array{id: string, category: string, title: string, snippet: string, url: string, path: string, meta: string}>
+     */
+    private function hydrate(array $slice): array
+    {
+        if ($slice === []) {
+            return [];
+        }
+
+        $sources = $this->sources();
+        $idsBySource = [];
+
+        foreach ($slice as $row) {
+            $idsBySource[$row['source']][] = $row['id'];
+        }
+
+        $models = [];
+
+        foreach ($idsBySource as $sourceIndex => $ids) {
+            $modelClass = $sources[$sourceIndex]['model'];
+            $models[$sourceIndex] = $modelClass::query()
+                ->with('seoMeta')
+                ->whereKey($ids)
+                ->get()
+                ->keyBy(fn (Model $model): string => (string) $model->getKey());
+        }
+
+        $presented = [];
+
+        foreach ($slice as $row) {
+            $model = $models[$row['source']][(string) $row['id']] ?? null;
+
+            if (! $model instanceof Model) {
+                continue;
+            }
+
+            $presented[] = $this->present($model, $sources[$row['source']]);
+        }
+
+        return $this->withoutSort($presented);
     }
 
     /**
@@ -136,18 +257,12 @@ class SiteSearchService
     private function constrain(Builder $query, array $columns, array $words, bool $includeSeo): void
     {
         foreach ($words as $word) {
-            $like = '%'.$this->escapeLike($word).'%';
-
-            $query->where(function (Builder $match) use ($columns, $like, $includeSeo): void {
+            $query->where(function (Builder $match) use ($columns, $word, $includeSeo): void {
                 $started = false;
 
                 foreach ($columns as $column) {
-                    if ($started) {
-                        $match->orWhere($column, 'like', $like);
-                    } else {
-                        $match->where($column, 'like', $like);
-                        $started = true;
-                    }
+                    $this->whereWord($match, $column, $word, $started);
+                    $started = true;
                 }
 
                 if (! $includeSeo) {
@@ -155,13 +270,74 @@ class SiteSearchService
                 }
 
                 $method = $started ? 'orWhereHas' : 'whereHas';
-                $match->{$method}('seoMeta', function (Builder $seo) use ($like): void {
-                    $seo->where('meta_title', 'like', $like)
-                        ->orWhere('meta_description', 'like', $like)
-                        ->orWhere('focus_keyword', 'like', $like);
+                $match->{$method}('seoMeta', function (Builder $seo) use ($word): void {
+                    $seo->where(function (Builder $inner) use ($word): void {
+                        $started = false;
+
+                        foreach (['meta_title', 'meta_description', 'focus_keyword'] as $column) {
+                            $this->whereWord($inner, $column, $word, $started);
+                            $started = true;
+                        }
+                    });
                 });
             });
         }
+    }
+
+    private function whereWord(Builder $query, string $column, string $word, bool $or): void
+    {
+        if ($this->isShortToken($word)) {
+            $this->whereShortWord($query, $column, $word, $or);
+
+            return;
+        }
+
+        $method = $or ? 'orWhere' : 'where';
+        $query->{$method}($column, 'like', '%'.$this->escapeLike($word).'%');
+    }
+
+    private function isShortToken(string $word): bool
+    {
+        return mb_strlen($word) < 5;
+    }
+
+    private function whereShortWord(Builder $query, string $column, string $word, bool $or): void
+    {
+        if (! preg_match('/^[A-Za-z0-9_]+$/', $column)) {
+            throw new \InvalidArgumentException('Invalid search column.');
+        }
+
+        $boolean = $or ? 'or' : 'and';
+
+        if (DB::connection()->getDriverName() === 'mysql') {
+            $query->whereRaw(
+                'lower('.$column.') regexp ?',
+                [$this->regexBoundary($word)],
+                $boolean,
+            );
+
+            return;
+        }
+
+        $expression = $column;
+        $bindings = [];
+
+        foreach (self::BOUNDARY_SEPARATORS as $separator) {
+            $expression = "replace({$expression}, ?, ' ')";
+            $bindings[] = $separator;
+        }
+
+        $bindings[] = '% '.mb_strtolower($this->escapeLike($word)).' %';
+        $query->whereRaw(
+            "(' ' || lower({$expression}) || ' ') like ? escape '\\'",
+            $bindings,
+            $boolean,
+        );
+    }
+
+    private function regexBoundary(string $word): string
+    {
+        return '(^|[^0-9a-z])'.preg_quote(mb_strtolower($word), '/').'([^0-9a-z]|$)';
     }
 
     /**
@@ -249,6 +425,10 @@ class SiteSearchService
             return $publishedAt->getTimestamp();
         }
 
+        if (is_string($publishedAt) && $publishedAt !== '') {
+            return Carbon::parse($publishedAt)->getTimestamp();
+        }
+
         return 0;
     }
 
@@ -258,12 +438,27 @@ class SiteSearchService
     private function titleHasAllWords(string $title, array $words): bool
     {
         foreach ($words as $word) {
+            if ($this->isShortToken($word)) {
+                if (! $this->containsWord($title, $word)) {
+                    return false;
+                }
+
+                continue;
+            }
+
             if (mb_stripos($title, $word) === false) {
                 return false;
             }
         }
 
         return true;
+    }
+
+    private function containsWord(string $text, string $word): bool
+    {
+        $pattern = '/(^|[^0-9A-Za-z])'.preg_quote($word, '/').'([^0-9A-Za-z]|$)/iu';
+
+        return preg_match($pattern, $text) === 1;
     }
 
     private function escapeLike(string $value): string

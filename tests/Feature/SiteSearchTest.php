@@ -259,4 +259,48 @@ class SiteSearchTest extends TestCase
         $this->assertFalse($titles->contains('Email delivery notes'));
         $this->assertFalse($titles->contains('Available resources'));
     }
+
+    public function test_featured_publications_sort_by_newest_date_across_types(): void
+    {
+        Page::factory()->published()->create([
+            'title' => 'FeaturedDate older page',
+            'slug' => 'featureddate-older-page',
+            'published_at' => now()->subDays(3),
+        ]);
+
+        Blog::factory()->published()->create([
+            'title' => 'FeaturedDate newer blog',
+            'slug' => 'featureddate-newer-blog',
+            'published_at' => now()->subDay(),
+        ]);
+
+        $titles = collect($this->getJson('/search/')->assertOk()->json('results'))->pluck('title');
+
+        $this->assertSame('FeaturedDate newer blog', $titles->first());
+        $this->assertTrue($titles->contains('FeaturedDate older page'));
+        $this->assertLessThan(
+            $titles->search('FeaturedDate older page'),
+            $titles->search('FeaturedDate newer blog'),
+        );
+    }
+
+    public function test_search_results_rank_pages_before_blogs_for_shared_terms(): void
+    {
+        Blog::factory()->published()->create([
+            'title' => 'OrderRanktoken services blog',
+            'slug' => 'orderranktoken-services-blog',
+            'published_at' => now(),
+        ]);
+
+        Page::factory()->published()->create([
+            'title' => 'OrderRanktoken services page',
+            'slug' => 'orderranktoken-services-page',
+            'published_at' => now()->subDay(),
+        ]);
+
+        $this->getJson('/search/?q=OrderRanktoken')
+            ->assertOk()
+            ->assertJsonPath('results.0.category', 'Pages')
+            ->assertJsonPath('results.1.category', 'Blogs');
+    }
 }

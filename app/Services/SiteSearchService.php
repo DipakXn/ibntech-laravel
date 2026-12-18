@@ -5,8 +5,10 @@ namespace App\Services;
 use App\Models\Article;
 use App\Models\Blog;
 use App\Models\CaseStudy;
+use App\Models\Ebook;
 use App\Models\Industry;
 use App\Models\Page;
+use App\Models\PressRelease;
 use App\Models\WhitePaper;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -55,7 +57,7 @@ class SiteSearchService
         $query = trim((string) $query);
         $page = max(1, $page);
         $words = $this->words($query);
-        $cacheKey = 'site-search:'.sha1($this->cacheIdentity($words).'|'.$page);
+        $cacheKey = 'site-search:v4:'.sha1($this->cacheIdentity($words).'|'.$page);
 
         $payload = Cache::remember($cacheKey, 60, function () use ($words, $page): array {
             if ($words === []) {
@@ -120,7 +122,7 @@ class SiteSearchService
         $rows = [];
 
         foreach ($this->sources() as $source) {
-            $models = $this->baseQuery($source['model'])
+            $models = $this->baseQuery($source)
                 ->latest('published_at')
                 ->limit(self::EMPTY_LIMIT)
                 ->get();
@@ -165,7 +167,7 @@ class SiteSearchService
         foreach ($this->sources() as $index => $source) {
             $modelClass = $source['model'];
             $key = (new $modelClass)->getKeyName();
-            $query = $this->excludeHidden($modelClass::query()->published())
+            $query = $this->listingQuery($source)
                 ->select([$key, 'title', 'published_at', 'created_at']);
             $this->constrain($query, $source['columns'], $words, $source['seo']);
 
@@ -183,7 +185,7 @@ class SiteSearchService
             $aTitle = $this->titleHasAllWords($a['title'], $words) ? 1 : 0;
             $bTitle = $this->titleHasAllWords($b['title'], $words) ? 1 : 0;
 
-            return [$bTitle, $b['sort'], $b['id'], $b['source']] <=> [$aTitle, $a['sort'], $a['id'], $a['source']];
+            return [$a['source'], $bTitle, $b['sort'], $b['id']] <=> [$b['source'], $aTitle, $a['sort'], $a['id']];
         });
 
         return $rows;
@@ -233,11 +235,25 @@ class SiteSearchService
     }
 
     /**
-     * @param  class-string<Model>  $modelClass
+     * @param  array{model: class-string<Model>, category: string, route: string, fallback: string, columns: list<string>, snippet: list<string>, seo: bool, scopes?: list<string>}  $source
      */
-    private function baseQuery(string $modelClass): Builder
+    private function baseQuery(array $source): Builder
     {
-        return $this->excludeHidden($modelClass::query()->published())->with('seoMeta');
+        return $this->listingQuery($source)->with('seoMeta');
+    }
+
+    /**
+     * @param  array{model: class-string<Model>, category: string, route: string, fallback: string, columns: list<string>, snippet: list<string>, seo: bool, scopes?: list<string>}  $source
+     */
+    private function listingQuery(array $source): Builder
+    {
+        $query = $this->excludeHidden($source['model']::query()->published());
+
+        foreach ($source['scopes'] ?? [] as $scope) {
+            $query->{$scope}();
+        }
+
+        return $query;
     }
 
     private function excludeHidden(Builder $query): Builder
@@ -473,18 +489,36 @@ class SiteSearchService
     private function withoutSort(array $rows): array
     {
         return array_map(function (array $row): array {
-            unset($row['sort']);
+            unset($row['sort'], $row['category_rank']);
 
             return $row;
         }, $rows);
     }
 
     /**
-     * @return list<array{model: class-string<Model>, category: string, route: string, fallback: string, columns: list<string>, snippet: list<string>, seo: bool}>
+     * @return list<array{model: class-string<Model>, category: string, route: string, fallback: string, columns: list<string>, snippet: list<string>, seo: bool, scopes?: list<string>}>
      */
     private function sources(): array
     {
         return [
+            [
+                'model' => Page::class,
+                'category' => 'Pages',
+                'route' => 'page.show',
+                'fallback' => 'Page',
+                'columns' => ['title'],
+                'snippet' => [],
+                'seo' => true,
+            ],
+            [
+                'model' => Industry::class,
+                'category' => 'Industries',
+                'route' => 'industries.show',
+                'fallback' => 'Industry',
+                'columns' => ['title'],
+                'snippet' => [],
+                'seo' => true,
+            ],
             [
                 'model' => Blog::class,
                 'category' => 'Blogs',
@@ -495,19 +529,19 @@ class SiteSearchService
                 'seo' => false,
             ],
             [
-                'model' => Article::class,
-                'category' => 'Articles',
-                'route' => 'articles.show',
-                'fallback' => 'Article',
-                'columns' => ['title', 'excerpt', 'summary'],
-                'snippet' => ['excerpt', 'summary'],
-                'seo' => false,
-            ],
-            [
                 'model' => CaseStudy::class,
                 'category' => 'Case Studies',
                 'route' => 'case-studies.show',
                 'fallback' => 'Case Study',
+                'columns' => ['title', 'excerpt'],
+                'snippet' => ['excerpt'],
+                'seo' => false,
+            ],
+            [
+                'model' => Ebook::class,
+                'category' => 'eBooks',
+                'route' => 'ebooks.show',
+                'fallback' => 'eBook',
                 'columns' => ['title', 'excerpt'],
                 'snippet' => ['excerpt'],
                 'seo' => false,
@@ -522,22 +556,22 @@ class SiteSearchService
                 'seo' => false,
             ],
             [
-                'model' => Industry::class,
-                'category' => 'Industries',
-                'route' => 'industries.show',
-                'fallback' => 'Industry',
-                'columns' => ['title'],
-                'snippet' => [],
-                'seo' => true,
+                'model' => Article::class,
+                'category' => 'Articles',
+                'route' => 'articles.show',
+                'fallback' => 'Article',
+                'columns' => ['title', 'excerpt', 'summary'],
+                'snippet' => ['excerpt', 'summary'],
+                'seo' => false,
             ],
             [
-                'model' => Page::class,
-                'category' => 'Pages',
-                'route' => 'page.show',
-                'fallback' => 'Page',
-                'columns' => ['title'],
-                'snippet' => [],
-                'seo' => true,
+                'model' => PressRelease::class,
+                'category' => 'Press Releases',
+                'route' => 'pressrelease.show',
+                'fallback' => 'Press Release',
+                'columns' => ['title', 'excerpt'],
+                'snippet' => ['excerpt'],
+                'seo' => false,
             ],
         ];
     }

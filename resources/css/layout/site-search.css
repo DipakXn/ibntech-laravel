@@ -403,12 +403,36 @@ html.site-search-open body {
 .site-search-hit__badge--pages,
 .site-search-hit__pill--pages {
     border-color: #e2e8f0;
-}
-
-.site-search-hit__badge--pages,
-.site-search-hit__pill--pages {
     background: #f1f5f9;
     color: #475569;
+}
+
+.site-search-hit__badge--landing-pages,
+.site-search-hit__pill--landing-pages {
+    border-color: #bfdbfe;
+    background: #eff6ff;
+    color: #1d4ed8;
+}
+
+.site-search-hit__badge--newsletters,
+.site-search-hit__pill--newsletters {
+    border-color: #fbcfe8;
+    background: #fdf2f8;
+    color: #be185d;
+}
+
+.site-search-hit__badge--ebooks,
+.site-search-hit__pill--ebooks {
+    border-color: #fed7aa;
+    background: #fff7ed;
+    color: #c2410c;
+}
+
+.site-search-hit__badge--press-releases,
+.site-search-hit__pill--press-releases {
+    border-color: #ddd6fe;
+    background: #f5f3ff;
+    color: #5b21b6;
 }
 
 .site-search-hit__pill--blogs {

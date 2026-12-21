@@ -50,6 +50,15 @@ class LandingPage extends Model implements HasMedia
             ->where('slug', 'not like', '%-thank-you');
     }
 
+    public function scopeThankYouPages(Builder $query): Builder
+    {
+        return $query->where(function (Builder $query): void {
+            $query
+                ->where('slug', 'thank-you')
+                ->orWhere('slug', 'like', '%-thank-you');
+        });
+    }
+
     public function registerMediaCollections(): void
     {
         $this
@@ -92,7 +101,7 @@ class LandingPage extends Model implements HasMedia
     {
         return static::query()
             ->published()
-            ->excludingThankYouPages()
+            ->thankYouPages()
             ->when($exceptId !== null, fn (Builder $query) => $query->whereKeyNot($exceptId))
             ->orderBy('title')
             ->get()

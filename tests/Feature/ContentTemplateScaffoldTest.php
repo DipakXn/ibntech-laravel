@@ -230,7 +230,7 @@ class ContentTemplateScaffoldTest extends TestCase
         $this->get('/newsletter/issue-one/')->assertRedirect('http://localhost/newsletter/issue-two/');
     }
 
-    public function test_thank_you_options_are_limited_to_other_published_campaigns(): void
+    public function test_thank_you_options_are_limited_to_published_thank_you_pages(): void
     {
         $current = LandingPage::query()->create([
             'title' => 'Current Campaign',
@@ -251,15 +251,21 @@ class ContentTemplateScaffoldTest extends TestCase
             'status' => 'published',
         ]);
         LandingPage::query()->create([
-            'title' => 'Draft Campaign',
-            'slug' => 'draft-campaign',
-            'template' => 'vapt-audit-services',
+            'title' => 'Generic Thank You',
+            'slug' => 'thank-you',
+            'template' => 'thank-you',
+            'status' => 'published',
+        ]);
+        LandingPage::query()->create([
+            'title' => 'Draft Thank You',
+            'slug' => 'draft-thank-you',
+            'template' => 'thank-you',
             'status' => 'draft',
         ]);
 
         $options = LandingPage::thankYouSelectOptions($current->getKey());
 
-        $this->assertSame(['other-campaign'], array_keys($options));
+        $this->assertSame(['thank-you', 'current-campaign-thank-you'], array_keys($options));
     }
 
     public function test_admin_create_generates_files_and_lists_availability(): void

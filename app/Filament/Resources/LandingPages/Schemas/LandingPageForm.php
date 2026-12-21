@@ -34,7 +34,7 @@ class LandingPageForm
                         Select::make('thank_you_slug')
                             ->label('Thank You Page')
                             ->placeholder('No redirect (on-page success)')
-                            ->helperText('Successful form submissions redirect to this published landing page. Thank-you pages and the page you are editing are not listed.')
+                            ->helperText('Successful form submissions redirect to this published thank-you page. Campaign landing pages are not listed.')
                             ->options(fn (?LandingPage $record): array => LandingPage::thankYouSelectOptions($record?->getKey()))
                             ->searchable()
                             ->columnSpanFull(),

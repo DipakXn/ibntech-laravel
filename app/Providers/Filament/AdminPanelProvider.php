@@ -9,6 +9,7 @@ use App\Filament\Clusters\SmtpSettings\Pages\SmtpConfiguration;
 use App\Filament\Clusters\SmtpSettings\Pages\TestSmtp;
 use App\Filament\Clusters\SmtpSettings\Resources\EmailLogs\EmailLogResource;
 use App\Filament\Pages\AdminDashboard;
+use App\Filament\Support\ValidationErrorNotifier;
 use App\Filament\Resources\OldSubmissions\OldSubmissionResource;
 use App\Http\Controllers\Admin\ExportUsersController;
 use App\Http\Controllers\AdminToolbarCacheController;
@@ -39,6 +40,8 @@ class AdminPanelProvider extends PanelProvider
 {
     public function boot(): void
     {
+        ValidationErrorNotifier::register();
+
         Table::configureUsing(function (Table $table): void {
             $table->stackedOnMobile();
         });
@@ -135,6 +138,11 @@ class AdminPanelProvider extends PanelProvider
             ->renderHook(
                 PanelsRenderHook::TOPBAR_START,
                 fn (): string => view('filament.hooks.topbar-start')->render(),
+            )
+            ->registerErrorNotification(
+                'Could not complete request',
+                'Check the form for errors. Image uploads must be JPG, PNG, GIF, or WebP and no larger than 4 MB.',
+                422,
             );
     }
 

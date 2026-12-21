@@ -12,6 +12,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use League\Flysystem\UnableToCheckFileExistence;
+use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Spatie\MediaLibrary\HasMedia;
 
@@ -46,14 +48,24 @@ class SpatieMediaLibraryFileUpload extends BaseSpatieMediaLibraryFileUpload
                 return null;
             }
 
-            $attachment = app(MediaLibraryAttacher::class)->fromUpload(
-                file: $file,
-                record: $record,
-                collection: $component->getCollection() ?? 'default',
-                customProperties: $component->resolvedCustomProperties(),
-                acceptedFileTypes: $component->getAcceptedFileTypes(),
-                maxKilobytes: $component->getMaxSize(),
-            );
+            try {
+                $attachment = app(MediaLibraryAttacher::class)->fromUpload(
+                    file: $file,
+                    record: $record,
+                    collection: $component->getCollection() ?? 'default',
+                    customProperties: $component->resolvedCustomProperties(),
+                    acceptedFileTypes: $component->getAcceptedFileTypes(),
+                    maxKilobytes: $component->getMaxSize(),
+                );
+            } catch (ValidationException $exception) {
+                throw ValidationException::withMessages([
+                    $component->getStatePath() => collect($exception->errors())->flatten()->all(),
+                ]);
+            } catch (InvalidArgumentException $exception) {
+                throw ValidationException::withMessages([
+                    $component->getStatePath() => [$exception->getMessage()],
+                ]);
+            }
 
             return (string) $attachment->uuid;
         });

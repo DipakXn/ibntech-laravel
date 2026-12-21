@@ -311,7 +311,8 @@ class ContentTemplateScaffoldTest extends TestCase
             ->assertActionDisabled('preview')
             ->fillForm(['status' => 'published'])
             ->call('save')
-            ->assertHasFormErrors(['status']);
+            ->assertHasFormErrors(['status'])
+            ->assertNotified();
 
         $this->assertSame('draft', $missing->refresh()->status);
     }

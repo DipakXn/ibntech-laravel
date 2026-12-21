@@ -7,7 +7,7 @@
 <section class="lp-thank-you-banner">
     <div class="lp-thank-you-banner__inner">
         <img
-            src="{{ asset('images/landing-pages/thank-you-representative.png') }}"
+            src="{{ asset('images/landing-pages/lp-thank-you-banner.webp') }}"
             alt="Our representative will reach out to you soon"
             width="1024"
             height="483"

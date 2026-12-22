@@ -74,7 +74,8 @@ class CaseStudyController extends Controller
             $caseStudies,
             $resolved,
             'Case Studies',
-            'Explore IBN case studies to see how our tailored finance and accounting solutions helped businesses boost efficiency, accuracy, and sustainable growth.'
+            'Explore IBN case studies to see how our tailored finance and accounting solutions helped businesses boost efficiency, accuracy, and sustainable growth.',
+            'case-study',
         );
 
         return response()->view('case-studies.index', compact('caseStudies'));

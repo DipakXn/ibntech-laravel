@@ -6,6 +6,8 @@ use App\Filament\Tables\ContentBulkActions;
 use App\Filament\Tables\ContentRecordActions;
 use App\Filament\Tables\ContentTableColumns;
 use App\Filament\Tables\ContentTemplateColumns;
+use App\Models\Page;
+use App\Support\ListingHubs\ListingHub;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -19,6 +21,12 @@ class PagesTable
                 TextColumn::make('title')
                     ->searchable()
                     ->sortable(),
+                TextColumn::make('listing_seo')
+                    ->label('Role')
+                    ->badge()
+                    ->state(fn (Page $record): ?string => ListingHub::contains((string) $record->slug) ? 'Listing SEO' : null)
+                    ->color('info')
+                    ->placeholder('—'),
                 TextColumn::make('slug')
                     ->searchable()
                     ->toggleable(),

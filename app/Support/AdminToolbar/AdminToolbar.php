@@ -25,6 +25,7 @@ use App\Filament\Resources\LandingPages\LandingPageResource;
 use App\Filament\Resources\Leads\LeadResource;
 use App\Filament\Resources\Newsletters\NewsletterResource;
 use App\Filament\Resources\Pages\PageResource;
+use App\Support\ListingHubs\ListingHub;
 use App\Filament\Resources\PressReleases\PressReleaseCategoryResource;
 use App\Filament\Resources\PressReleases\PressReleaseResource;
 use App\Filament\Resources\Users\UserResource;
@@ -70,6 +71,7 @@ class AdminToolbar
             'userName' => trim((string) $user?->name) !== '' ? trim((string) $user->name) : (string) $user?->email,
             'newItems' => static::newItems(),
             'context' => static::contextAction($viewData),
+            'contextActions' => static::contextActions($viewData),
             'submissions' => static::submissions(),
             'controlItems' => static::controlItems(),
             'clearCacheUrl' => SystemMaintenance::canAccess() && Route::has('filament.admin.clear-cache')
@@ -169,6 +171,57 @@ class AdminToolbar
         return [
             'label' => $label,
             'url' => $resource::getUrl('index'),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $viewData
+     * @return list<array{label: string, url: string}>
+     */
+    private static function contextActions(array $viewData): array
+    {
+        $actions = [];
+        $primary = static::contextAction($viewData);
+
+        if ($primary !== null) {
+            $actions[] = $primary;
+        }
+
+        $listingSeo = static::listingSeoAction();
+
+        if ($listingSeo !== null) {
+            $actions[] = $listingSeo;
+        }
+
+        return $actions;
+    }
+
+    /**
+     * @return array{label: string, url: string}|null
+     */
+    private static function listingSeoAction(): ?array
+    {
+        $routeName = request()->route()?->getName();
+
+        if (! is_string($routeName) || ! PageResource::canViewAny()) {
+            return null;
+        }
+
+        $slug = ListingHub::slugForIndexRoute($routeName);
+
+        if ($slug === null) {
+            return null;
+        }
+
+        $url = ListingHub::pageEditUrl($slug);
+
+        if ($url === null) {
+            return null;
+        }
+
+        return [
+            'label' => 'Edit listing SEO',
+            'url' => $url,
         ];
     }
 

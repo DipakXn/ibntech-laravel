@@ -8,6 +8,8 @@ keywords: seo, meta, open graph, twitter, json-ld, canonical, sitemap, robots
 
 Each content record has an SEO section. Site-wide defaults live in **Administration → Website Settings** and are described in [Website settings](topic:website-settings).
 
+Listing URLs such as `/ebook/` and `/blog/` use the matching **Listing SEO** Page under **Content → Pages**. Publish that Page to replace the built-in listing tags. See [Pages, industries, landing pages, and newsletters](topic:pages-industries-landing-newsletters).
+
 ## Fill in a record
 
 1. Edit the record and open the SEO section.

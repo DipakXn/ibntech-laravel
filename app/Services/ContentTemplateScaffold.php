@@ -11,7 +11,7 @@ class ContentTemplateScaffold
 {
     public const MAX_SLUG_LENGTH = 120;
 
-    public function assertSlug(ContentTemplateKind $kind, string $slug): void
+    public function assertSlug(ContentTemplateKind $kind, string $slug, bool $allowReserved = false): void
     {
         if (! preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $slug)) {
             throw ValidationException::withMessages([
@@ -31,7 +31,7 @@ class ContentTemplateScaffold
             ]);
         }
 
-        if ($kind->isReserved($slug)) {
+        if (! $allowReserved && $kind->isReserved($slug)) {
             throw ValidationException::withMessages([
                 'slug' => 'That slug is reserved because a route or template already uses it.',
             ]);

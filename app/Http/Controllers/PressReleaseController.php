@@ -63,7 +63,8 @@ class PressReleaseController extends Controller
             $pressReleases,
             $resolved,
             'Press & Media',
-            'Check out IBN Technologies top news and press releases to remain up to date with the operations of the leading outsourcing firm.'
+            'Check out IBN Technologies top news and press releases to remain up to date with the operations of the leading outsourcing firm.',
+            'pressrelease',
         );
 
         return response()->view('press-releases.index', compact('pressReleases'));

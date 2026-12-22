@@ -6,10 +6,13 @@ use App\Filament\Resources\Industries\IndustryResource;
 use App\Filament\Resources\LandingPages\LandingPageResource;
 use App\Filament\Resources\Newsletters\NewsletterResource;
 use App\Filament\Resources\Pages\PageResource;
+use App\Models\Page;
 use App\Support\ContentTemplates\ContentTemplateKind;
+use App\Support\ListingHubs\ListingHub;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Tables\Contracts\HasTable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 
 class ContentTemplateDeleteCopy
 {
@@ -45,10 +48,10 @@ class ContentTemplateDeleteCopy
             : 'The item will be moved to trash. You can restore it later from the Trash tab.';
 
         if ($forTemplateModule || self::appliesTo($record)) {
-            return $base.' '.self::TEMPLATE_FILES_NOTE;
+            $base .= ' '.self::TEMPLATE_FILES_NOTE;
         }
 
-        return $base;
+        return self::withListingHubWarning($base, $record, 'trash');
     }
 
     public static function forceDeleteDescription(?Model $record = null, bool $forTemplateModule = false): string
@@ -60,10 +63,10 @@ class ContentTemplateDeleteCopy
             : 'This action cannot be undone. The item and its related cleanup rules will be applied permanently.';
 
         if ($forTemplateModule || self::appliesTo($record)) {
-            return $base.' '.self::TEMPLATE_FILES_NOTE;
+            $base .= ' '.self::TEMPLATE_FILES_NOTE;
         }
 
-        return $base;
+        return self::withListingHubWarning($base, $record, 'trash');
     }
 
     public static function restoreDescription(?Model $record = null, bool $forTemplateModule = false): string
@@ -75,9 +78,53 @@ class ContentTemplateDeleteCopy
             : 'This item will be restored and appear in the All listing again.';
 
         if ($forTemplateModule || self::appliesTo($record)) {
-            return $base.' '.self::TEMPLATE_RESTORE_NOTE;
+            $base .= ' '.self::TEMPLATE_RESTORE_NOTE;
         }
 
-        return $base;
+        return self::withListingHubWarning($base, $record, 'restore');
+    }
+
+    /**
+     * @param  iterable<int, mixed>|null  $records
+     */
+    public static function bulkListingHubWarning(?iterable $records, string $action): ?string
+    {
+        if ($records === null) {
+            return null;
+        }
+
+        $hubs = Collection::make($records)
+            ->filter(fn (mixed $record): bool => $record instanceof Page && ListingHub::contains((string) $record->slug))
+            ->values();
+
+        if ($hubs->isEmpty()) {
+            return null;
+        }
+
+        $urls = $hubs
+            ->map(fn (Page $page): string => ListingHub::publicUrl((string) $page->slug) ?? '/'.$page->slug.'/')
+            ->unique()
+            ->implode(', ');
+
+        if ($action === 'restore') {
+            return 'Warning: restoring listing SEO records will use their SEO on '.$urls.' again.';
+        }
+
+        return 'Warning: selected listing SEO records store SEO for '.$urls.'. Those listings stay online. If a listing SEO record is removed, that listing falls back to the built-in SEO until the Page is restored.';
+    }
+
+    private static function withListingHubWarning(string $base, ?Model $record, string $action): string
+    {
+        if (! $record instanceof Page || ! ListingHub::contains((string) $record->slug)) {
+            return $base;
+        }
+
+        $url = ListingHub::publicUrl((string) $record->slug) ?? '/'.$record->slug.'/';
+
+        if ($action === 'restore') {
+            return $base.' Warning: restoring this Page will use its SEO on '.$url.' again.';
+        }
+
+        return $base.' Warning: this Page stores SEO for '.$url.'. The listing itself will stay online. If this record is removed, the listing will fall back to the built-in SEO until the Page is restored.';
     }
 }

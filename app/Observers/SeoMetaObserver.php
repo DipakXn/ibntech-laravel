@@ -2,10 +2,13 @@
 
 namespace App\Observers;
 
+use App\Models\Page;
 use App\Models\SeoMeta;
 use App\Models\User;
+use App\Services\PublicContent\PublicContentCacheService;
 use App\Support\MediaLibrary\MediaLibraryReferenceSync;
 use App\Support\Seo\JsonLdScriptEncoder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
 
 class SeoMetaObserver
@@ -13,6 +16,27 @@ class SeoMetaObserver
     public function saved(SeoMeta $seoMeta): void
     {
         app(MediaLibraryReferenceSync::class)->syncReferencedIn($seoMeta);
+        $this->forgetParentContentCache($seoMeta);
+    }
+
+    public function deleted(SeoMeta $seoMeta): void
+    {
+        $this->forgetParentContentCache($seoMeta);
+    }
+
+    private function forgetParentContentCache(SeoMeta $seoMeta): void
+    {
+        $parent = $seoMeta->metable;
+
+        if (! $parent instanceof Model) {
+            return;
+        }
+
+        app(PublicContentCacheService::class)->forgetFor($parent);
+
+        if ($parent instanceof Page && $parent->slug === PublicContentCacheService::PAGE_HOME_SLUG) {
+            app(PublicContentCacheService::class)->forgetSlug(Page::class, PublicContentCacheService::PAGE_HOME_SLUG);
+        }
     }
 
     public function saving(SeoMeta $seoMeta): void

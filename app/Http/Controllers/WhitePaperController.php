@@ -63,7 +63,8 @@ class WhitePaperController extends Controller
             $whitePapers,
             $resolved,
             'White Papers',
-            'Read articles on Assistance to CFO, How Profit Cents Adds Value to CFOs, How IBN Helping CFO’s by Combining Efforts with Profit Cents and many more'
+            'Read articles on Assistance to CFO, How Profit Cents Adds Value to CFOs, How IBN Helping CFO’s by Combining Efforts with Profit Cents and many more',
+            'whitepapers',
         );
 
         return response()->view('white-papers.index', compact('whitePapers'));

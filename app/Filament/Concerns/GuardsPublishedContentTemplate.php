@@ -2,8 +2,10 @@
 
 namespace App\Filament\Concerns;
 
+use App\Models\Page;
 use App\Services\ContentTemplateScaffold;
 use App\Support\ContentTemplates\ContentTemplateKind;
+use App\Support\ListingHubs\ListingHub;
 use Filament\Notifications\Notification;
 use Filament\Support\Exceptions\Halt;
 use Illuminate\Validation\ValidationException;
@@ -19,12 +21,23 @@ trait GuardsPublishedContentTemplate
         $kind = $this->templateKind();
         $scaffold = app(ContentTemplateScaffold::class);
         $slug = (string) ($data['slug'] ?? '');
-        $template = (string) $this->getRecord()->getAttribute('template');
+        $record = $this->getRecord();
+        $originalSlug = (string) $record->getAttribute('slug');
+        $template = (string) $record->getAttribute('template');
+        $isListingHub = $kind === ContentTemplateKind::Page
+            && $record instanceof Page
+            && ListingHub::contains($originalSlug)
+            && ($slug === '' || $slug === $originalSlug);
 
-        $scaffold->assertSlug($kind, $slug);
+        if ($isListingHub) {
+            $slug = $originalSlug;
+            $data['slug'] = $originalSlug;
+        }
+
+        $scaffold->assertSlug($kind, $slug, $isListingHub);
         $data['template'] = $template;
 
-        if (($data['status'] ?? '') === 'published') {
+        if (($data['status'] ?? '') === 'published' && ! $isListingHub) {
             try {
                 $scaffold->assertAssetsExist($kind, $template);
             } catch (ValidationException $exception) {

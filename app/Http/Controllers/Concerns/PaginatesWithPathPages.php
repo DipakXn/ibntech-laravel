@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Concerns;
 
+use App\Services\ListingHubSeo;
 use App\Services\SeoService;
 use App\Support\PathPageUrl;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -66,8 +67,15 @@ trait PaginatesWithPathPages
         LengthAwarePaginator $paginator,
         int $currentPage,
         string $title,
-        string $description
+        string $description,
+        ?string $hubSlug = null,
     ): void {
+        if (is_string($hubSlug) && $hubSlug !== '') {
+            app(ListingHubSeo::class)->apply($hubSlug, $currentPage, $paginator);
+
+            return;
+        }
+
         $isPaginated = $currentPage > 1;
         $metaDescription = $isPaginated
             ? 'Page '.$currentPage.' of '.lcfirst($description)

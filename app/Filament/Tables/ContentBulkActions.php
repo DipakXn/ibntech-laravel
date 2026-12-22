@@ -30,8 +30,12 @@ class ContentBulkActions
         return DeleteBulkAction::make('trash')
             ->label('Move to Trash')
             ->modalHeading(fn (DeleteBulkAction $action): string => 'Move selected '.$action->getTitleCasePluralModelLabel().' to trash')
-            ->modalDescription(fn (DeleteBulkAction $action, HasTable $livewire): string => ContentTemplateDeleteCopy::trashDescription(
-                forTemplateModule: ContentTemplateDeleteCopy::livewireManagesTemplateFiles($livewire),
+            ->modalDescription(fn (DeleteBulkAction $action, HasTable $livewire): string => static::descriptionWithListingHubWarning(
+                ContentTemplateDeleteCopy::trashDescription(
+                    forTemplateModule: ContentTemplateDeleteCopy::livewireManagesTemplateFiles($livewire),
+                ),
+                $livewire,
+                'trash',
             ))
             ->modalSubmitActionLabel('Move to Trash')
             ->successNotificationTitle('Moved to trash')
@@ -49,8 +53,12 @@ class ContentBulkActions
             ->color('success')
             ->requiresConfirmation()
             ->modalHeading('Restore selected items')
-            ->modalDescription(fn (HasTable $livewire): string => ContentTemplateDeleteCopy::restoreDescription(
-                forTemplateModule: ContentTemplateDeleteCopy::livewireManagesTemplateFiles($livewire),
+            ->modalDescription(fn (HasTable $livewire): string => static::descriptionWithListingHubWarning(
+                ContentTemplateDeleteCopy::restoreDescription(
+                    forTemplateModule: ContentTemplateDeleteCopy::livewireManagesTemplateFiles($livewire),
+                ),
+                $livewire,
+                'restore',
             ))
             ->modalSubmitActionLabel('Restore')
             ->successNotificationTitle('Restored')
@@ -74,8 +82,12 @@ class ContentBulkActions
             ->color('danger')
             ->requiresConfirmation()
             ->modalHeading('Delete selected items permanently')
-            ->modalDescription(fn (HasTable $livewire): string => ContentTemplateDeleteCopy::forceDeleteDescription(
-                forTemplateModule: ContentTemplateDeleteCopy::livewireManagesTemplateFiles($livewire),
+            ->modalDescription(fn (HasTable $livewire): string => static::descriptionWithListingHubWarning(
+                ContentTemplateDeleteCopy::forceDeleteDescription(
+                    forTemplateModule: ContentTemplateDeleteCopy::livewireManagesTemplateFiles($livewire),
+                ),
+                $livewire,
+                'trash',
             ))
             ->modalSubmitActionLabel('Delete permanently')
             ->successNotificationTitle('Deleted permanently')
@@ -90,6 +102,16 @@ class ContentBulkActions
                     }
                 });
             });
+    }
+
+    protected static function descriptionWithListingHubWarning(string $description, HasTable $livewire, string $action): string
+    {
+        $warning = ContentTemplateDeleteCopy::bulkListingHubWarning(
+            method_exists($livewire, 'getSelectedTableRecords') ? $livewire->getSelectedTableRecords() : null,
+            $action,
+        );
+
+        return $warning === null ? $description : $description.' '.$warning;
     }
 
     protected static function isTrashTab(HasTable $livewire): bool

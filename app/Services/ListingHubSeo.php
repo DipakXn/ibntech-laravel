@@ -9,6 +9,7 @@ use App\Support\ApplicationUrl;
 use App\Support\ListingHubs\ListingHub;
 use App\Support\Seo\JsonLdScriptEncoder;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 class ListingHubSeo
 {
@@ -36,6 +37,8 @@ class ListingHubSeo
             $meta['link_prev'] = $paginator->previousPageUrl();
             $meta['link_next'] = $paginator->nextPageUrl();
         }
+
+        $meta = $this->enrichSocialImageMeta($meta, $page);
 
         $this->seoService->setCurrent($meta);
     }
@@ -70,6 +73,8 @@ class ListingHubSeo
             'meta_description' => $description,
             'og_title' => $isPaginated ? $ogTitle.' - Page '.$currentPage : $ogTitle,
             'og_description' => $description,
+            'twitter_title' => $isPaginated ? $ogTitle.' - Page '.$currentPage : $seo['twitter_title'],
+            'twitter_description' => $description,
             'canonical_url' => $canonical,
         ];
 
@@ -184,11 +189,160 @@ class ListingHubSeo
             $meta['json_ld'] = $jsonLd;
         }
 
+        $meta = $this->overlayArticleTiming($meta, $page, $seoMeta);
+        $meta = $this->overlayArticleMetadata($meta, $seoMeta);
+
         if ($currentPage > 1) {
             $meta = $this->paginateMeta($meta, $currentPage, $siteName);
         }
 
         return $meta;
+    }
+
+    /**
+     * @param  array<string, mixed>  $meta
+     * @return array<string, mixed>
+     */
+    private function overlayArticleTiming(array $meta, Page $page, ?SeoMeta $seoMeta): array
+    {
+        $publishedAt = $seoMeta?->published_at ?? $page->publishedAt();
+        $modifiedAt = $seoMeta?->modified_at ?? $page->updated_at;
+
+        if ($publishedAt !== null) {
+            $meta['published_at'] = $publishedAt->toIso8601String();
+        }
+
+        if ($modifiedAt !== null) {
+            $modifiedIso = $modifiedAt->toIso8601String();
+            $meta['modified_at'] = $modifiedIso;
+            $meta['og_updated_time'] = $modifiedIso;
+        }
+
+        return $meta;
+    }
+
+    /**
+     * @param  array<string, mixed>  $meta
+     * @return array<string, mixed>
+     */
+    private function overlayArticleMetadata(array $meta, ?SeoMeta $seoMeta): array
+    {
+        $author = $this->filledString($seoMeta?->article_author);
+
+        if ($author !== null) {
+            $meta['article_author'] = $author;
+        }
+
+        $section = $this->filledString($seoMeta?->article_section);
+
+        if ($section !== null) {
+            $meta['article_section'] = $section;
+        }
+
+        $tags = $this->normalizeArticleTags($seoMeta?->article_tags ?? null);
+
+        if ($tags !== []) {
+            $meta['article_tags'] = $tags;
+        }
+
+        return $meta;
+    }
+
+    /**
+     * @param  array<string, mixed>  $meta
+     * @return array<string, mixed>
+     */
+    private function enrichSocialImageMeta(array $meta, ?Page $page): array
+    {
+        $imageMeta = $meta;
+
+        if ($this->filledString($imageMeta['og_image'] ?? null) === null) {
+            try {
+                $default = app(WebsiteSettingService::class)->get()->defaultOgImageUrl();
+                $default = $this->filledString($default);
+
+                if ($default !== null) {
+                    $imageMeta['og_image'] = ApplicationUrl::toApplicationUrl($default);
+                }
+            } catch (\Throwable) {
+            }
+        }
+
+        if ($this->filledString($imageMeta['og_image'] ?? null) === null) {
+            return $meta;
+        }
+
+        $enriched = $this->seoService->enrichImageMetadata($imageMeta, $this->resolveOgImageMedia($page));
+
+        foreach (['og_image_secure_url', 'og_image_width', 'og_image_height', 'og_image_type', 'twitter_image_alt'] as $key) {
+            $value = $enriched[$key] ?? null;
+
+            if ($value !== null && $value !== '') {
+                $meta[$key] = $value;
+            }
+        }
+
+        return $meta;
+    }
+
+    private function resolveOgImageMedia(?Page $page): ?Media
+    {
+        $seoMeta = $page?->seoMeta;
+
+        if ($seoMeta instanceof SeoMeta) {
+            $media = $seoMeta->getFirstMedia('og_image');
+
+            if ($media instanceof Media) {
+                return $media;
+            }
+        }
+
+        if ($page instanceof Page) {
+            $media = $page->getFirstMedia('featured_image');
+
+            if ($media instanceof Media) {
+                return $media;
+            }
+        }
+
+        try {
+            $settings = app(WebsiteSettingService::class)->get();
+            $media = $settings->getFirstMedia('default_og_image');
+
+            return $media instanceof Media ? $media : null;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function normalizeArticleTags(mixed $tags): array
+    {
+        if (is_string($tags)) {
+            $tags = preg_split('/\s*,\s*/', $tags) ?: [];
+        }
+
+        if (! is_array($tags)) {
+            return [];
+        }
+
+        $normalized = [];
+
+        foreach ($tags as $tag) {
+            if (! is_string($tag) && ! is_numeric($tag)) {
+                continue;
+            }
+
+            $tag = trim((string) $tag);
+
+            if ($tag !== '') {
+                $normalized[] = $tag;
+            }
+        }
+
+        return array_values(array_unique($normalized));
     }
 
     /**

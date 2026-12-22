@@ -160,6 +160,29 @@ class SeoService
         $this->current = array_merge($this->defaults(), $meta);
     }
 
+    /**
+     * @param  array<string, mixed>  $meta
+     * @return array<string, mixed>
+     */
+    public function enrichImageMetadata(array $meta, ?Media $media = null): array
+    {
+        $url = $this->nonEmptyString($meta['og_image'] ?? null);
+
+        if ($url === null) {
+            return $meta;
+        }
+
+        $meta = array_merge($meta, $this->imageMeta($url, $media));
+
+        $alt = $this->nonEmptyString($meta['og_image_alt'] ?? null);
+
+        if ($alt !== null && $this->nonEmptyString($meta['twitter_image_alt'] ?? null) === null) {
+            $meta['twitter_image_alt'] = $alt;
+        }
+
+        return $meta;
+    }
+
     public function applyPreviewRestrictions(?string $canonicalUrl = null): void
     {
         $this->current['robots'] = 'noindex, nofollow';

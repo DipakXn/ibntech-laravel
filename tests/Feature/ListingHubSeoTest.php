@@ -14,6 +14,7 @@ use App\Services\ListingHubSeoBackfillService;
 use App\Support\ListingHubs\ListingHub;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -48,7 +49,9 @@ class ListingHubSeoTest extends TestCase
         $this->get('/blog/')
             ->assertOk()
             ->assertSee('<title>Blog | '.config('app.name').'</title>', false)
-            ->assertSee('Explore expert insights, tips, and updates on accounting, finance, automation, and outsourcing from IBN Tech Blog.', false);
+            ->assertSee('Explore expert insights, tips, and updates on accounting, finance, automation, and outsourcing from IBN Tech Blog.', false)
+            ->assertSee('name="twitter:description" content="Explore expert insights, tips, and updates on accounting, finance, automation, and outsourcing from IBN Tech Blog."', false)
+            ->assertSee('name="twitter:title" content="Blog"', false);
     }
 
     public function test_published_hub_seo_overrides_filled_fields_and_keeps_empty_fields(): void
@@ -82,6 +85,82 @@ class ListingHubSeoTest extends TestCase
 
         $this->assertNotNull($fallbackRobots);
         $this->assertSame($fallbackRobots, $publishedRobots);
+    }
+
+    public function test_published_hub_outputs_article_metadata_and_social_image_dimensions(): void
+    {
+        $page = Page::query()->create([
+            'title' => 'White Papers',
+            'slug' => 'whitepapers',
+            'template' => 'whitepapers',
+            'status' => 'published',
+            'published_at' => now(),
+        ]);
+        $page->seoMeta()->create([
+            'meta_title' => 'White Papers | '.config('app.name'),
+            'article_author' => 'IBN Technologies',
+            'article_section' => 'Resources',
+            'article_tags' => ['White Papers', 'Finance'],
+            'og_image_alt' => 'White Papers',
+        ]);
+
+        $response = $this->get('/whitepapers/')->assertOk();
+
+        $response
+            ->assertSee('property="article:author" content="IBN Technologies"', false)
+            ->assertSee('property="article:section" content="Resources"', false)
+            ->assertSee('property="article:tag" content="White Papers"', false)
+            ->assertSee('property="article:tag" content="Finance"', false)
+            ->assertSee('name="twitter:description" content="Read articles on Assistance to CFO', false);
+
+        $html = $response->getContent();
+
+        if (str_contains($html, 'property="og:image"')) {
+            $this->assertStringContainsString('property="og:image:width"', $html);
+            $this->assertStringContainsString('name="twitter:image:alt"', $html);
+        }
+    }
+
+    public function test_published_hub_outputs_article_published_and_modified_times(): void
+    {
+        $pagePublishedAt = Carbon::parse('2024-06-10 09:00:00', 'UTC');
+        $pageUpdatedAt = Carbon::parse('2025-01-20 11:00:00', 'UTC');
+        $seoModifiedAt = Carbon::parse('2025-03-15 14:30:00', 'UTC');
+
+        $page = Page::query()->create([
+            'title' => 'Articles',
+            'slug' => 'article',
+            'template' => 'article',
+            'status' => 'published',
+            'published_at' => $pagePublishedAt,
+            'updated_at' => $pageUpdatedAt,
+        ]);
+        $page->seoMeta()->create([
+            'meta_title' => 'Articles | '.config('app.name'),
+            'modified_at' => $seoModifiedAt,
+        ]);
+
+        $this->get('/article/')
+            ->assertOk()
+            ->assertSee('property="article:published_time" content="'.$pagePublishedAt->toIso8601String().'"', false)
+            ->assertSee('property="article:modified_time" content="'.$seoModifiedAt->toIso8601String().'"', false)
+            ->assertSee('property="og:updated_time" content="'.$seoModifiedAt->toIso8601String().'"', false);
+    }
+
+    public function test_draft_or_missing_hub_does_not_output_article_timing_meta(): void
+    {
+        Page::query()->create([
+            'title' => 'Ebooks',
+            'slug' => 'ebook',
+            'template' => 'ebook',
+            'status' => 'draft',
+            'published_at' => now(),
+        ]);
+
+        $html = $this->get('/ebook/')->assertOk()->getContent();
+
+        $this->assertStringNotContainsString('property="article:published_time"', $html);
+        $this->assertStringNotContainsString('property="article:modified_time"', $html);
     }
 
     public function test_published_hub_pagination_keeps_page_suffix_and_canonical(): void

@@ -67,7 +67,7 @@ The public URL is `/{slug}/`. The published page whose slug is `home` is served 
 
 Listing pages such as `/ebook/` and `/blog/` are not rendered from these Page records. Matching Page rows labeled **Listing SEO** store the listing meta title, description, social tags, and related SEO. Open **Edit listing SEO** from the listing page toolbar, or edit the Page whose slug matches the listing. The slug is locked.
 
-If a listing SEO Page is a draft, the public listing stays online and keeps the built-in SEO until you publish that Page. Empty SEO fields also keep the built-in listing values.
+If a listing SEO Page is a draft, the public listing stays online and keeps the built-in SEO until you publish that Page. Empty SEO fields also keep the built-in listing values. Published and modified dates from Article metadata apply on the live listing only after that Listing SEO Page is published. See [SEO metadata](topic:seo-metadata) for when those dates are worth filling in.
 
 Moving a listing SEO Page to trash, deleting it, or restoring it shows a warning. The listing itself stays online. After trash or delete, the listing falls back to the built-in SEO until the Page is restored.
 

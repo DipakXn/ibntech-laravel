@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\CaptureIncomingUtmParameters;
 use App\Http\Middleware\EnsureTrailingSlash;
 use App\Http\Middleware\PublishDueScheduledEditorialContent;
 use App\Http\Middleware\PreventAuthenticatedPublicCache;
@@ -46,6 +47,7 @@ return Application::configure(basePath: dirname(__DIR__))
             PublishDueScheduledEditorialContent::class,
             PreventPublicAccessDuringMaintenance::class,
             RedirectStoredContentPaths::class,
+            CaptureIncomingUtmParameters::class,
             TrackPublicPageView::class,
             PreventAuthenticatedPublicCache::class,
         ]);

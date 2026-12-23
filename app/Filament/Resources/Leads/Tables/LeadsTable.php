@@ -74,6 +74,26 @@ class LeadsTable
                     ->limit(50)
                     ->tooltip(fn ($record): ?string => $record->page_url)
                     ->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('utm_source')
+                    ->label('UTM source')
+                    ->placeholder('—')
+                    ->toggleable(),
+                TextColumn::make('utm_medium')
+                    ->label('UTM medium')
+                    ->placeholder('—')
+                    ->toggleable(),
+                TextColumn::make('utm_campaign')
+                    ->label('UTM campaign')
+                    ->placeholder('—')
+                    ->toggleable(),
+                TextColumn::make('utm_term')
+                    ->label('UTM term')
+                    ->placeholder('—')
+                    ->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('utm_content')
+                    ->label('UTM content')
+                    ->placeholder('—')
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('ip_address')
                     ->label('IP Address')
                     ->toggleable(),
@@ -106,6 +126,14 @@ class LeadsTable
                     ->label('Form')
                     ->options(Lead::formOptions())
                     ->searchable(),
+                SelectFilter::make('utm_source')
+                    ->label('UTM source')
+                    ->options(fn (): array => Lead::utmFilterOptions('utm_source'))
+                    ->searchable(),
+                SelectFilter::make('utm_campaign')
+                    ->label('UTM campaign')
+                    ->options(fn (): array => Lead::utmFilterOptions('utm_campaign'))
+                    ->searchable(),
                 Filter::make('created_at')
                     ->label('Submitted')
                     ->schema([
@@ -119,7 +147,7 @@ class LeadsTable
                     }),
             ])
             ->defaultSort('created_at', 'desc')
-            ->searchPlaceholder('Search submissions by name, email, company, message, form, or page URL')
+            ->searchPlaceholder('Search submissions by name, email, company, message, form, page URL, or UTM')
             ->emptyStateIcon('heroicon-o-inbox-stack')
             ->emptyStateHeading('No submissions captured')
             ->emptyStateDescription('When visitors submit forms or download assets, they will appear here.')
@@ -204,6 +232,11 @@ class LeadsTable
                 'form_name',
                 'message',
                 'page_url',
+                'utm_source',
+                'utm_medium',
+                'utm_campaign',
+                'utm_term',
+                'utm_content',
             ] as $index => $column) {
                 $method = $index === 0 ? 'where' : 'orWhere';
                 $query->{$method}($column, 'like', $like);

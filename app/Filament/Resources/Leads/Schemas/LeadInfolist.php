@@ -51,6 +51,15 @@ class LeadInfolist
                             ->openUrlInNewTab()
                             ->columnSpanFull(),
                     ]),
+                Section::make('Campaign')
+                    ->columns(2)
+                    ->schema([
+                        TextEntry::make('utm_source')->label('UTM source')->placeholder('—'),
+                        TextEntry::make('utm_medium')->label('UTM medium')->placeholder('—'),
+                        TextEntry::make('utm_campaign')->label('UTM campaign')->placeholder('—'),
+                        TextEntry::make('utm_term')->label('UTM term')->placeholder('—'),
+                        TextEntry::make('utm_content')->label('UTM content')->placeholder('—'),
+                    ]),
                 Section::make('Request')
                     ->columns(2)
                     ->schema([

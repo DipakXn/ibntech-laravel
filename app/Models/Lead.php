@@ -66,6 +66,11 @@ class Lead extends Model
         'status',
         'message',
         'page_url',
+        'utm_source',
+        'utm_medium',
+        'utm_campaign',
+        'utm_term',
+        'utm_content',
         'visitor_id',
         'user_agent',
         'ip_address',
@@ -158,6 +163,35 @@ class Lead extends Model
     public function getLeadSourceLabelAttribute(): string
     {
         return LeadSource::displayLabel($this->lead_source);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function utmFilterOptions(string $column): array
+    {
+        if (! in_array($column, ['utm_source', 'utm_campaign'], true)) {
+            return [];
+        }
+
+        return static::query()
+            ->whereNotNull($column)
+            ->where($column, '!=', '')
+            ->distinct()
+            ->orderBy($column)
+            ->pluck($column, $column)
+            ->all();
+    }
+
+    public function hasUtmParameters(): bool
+    {
+        foreach (['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'] as $column) {
+            if (filled($this->{$column})) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function getPackageSelectedAttribute(): ?string

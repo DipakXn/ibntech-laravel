@@ -2,7 +2,7 @@
     'items' => null,
     'title' => 'What Our Clients Say',
     'subtitle' => 'Trusted by industry leaders',
-    'autoplay' => false,
+    'autoplay' => true,
 ])
 
 @php

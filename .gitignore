@@ -41,3 +41,4 @@ ibntech-laravel.zip
 Thumbs.db
 /.phpunit.result.cache
 /error_log
+/wireframes/*

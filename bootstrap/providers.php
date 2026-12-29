@@ -1,9 +1,7 @@
 <?php
 
-$appEnv = $_ENV['APP_ENV'] ?? $_SERVER['APP_ENV'] ?? 'production';
-
-return array_values(array_filter([
+return [
     App\Providers\AppServiceProvider::class,
     App\Providers\Filament\AdminPanelProvider::class,
-    in_array($appEnv, ['local', 'staging'], true) ? App\Providers\TelescopeServiceProvider::class : null,
-]));
+    App\Providers\TelescopeServiceProvider::class,
+];

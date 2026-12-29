@@ -3,11 +3,14 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasAdditionalAssets;
-use App\Models\Concerns\HasFeaturedImageDimensions;
 use App\Models\Concerns\HasBlockContent;
+use App\Models\Concerns\HasFeaturedImageDimensions;
+use App\Models\Concerns\PublishesOnSchedule;
 use App\Models\Concerns\SoftDeletesContent;
 use Carbon\CarbonInterface;
+use Database\Factories\BlogFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -21,12 +24,15 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 class Blog extends Model implements HasMedia
 {
+    /** @use HasFactory<BlogFactory> */
+    use HasFactory;
     use HasAdditionalAssets;
     use HasBlockContent {
         HasBlockContent::casts as blockContentCasts;
     }
     use HasFeaturedImageDimensions;
     use InteractsWithMedia;
+    use PublishesOnSchedule;
     use SoftDeletesContent;
 
     protected $fillable = [
@@ -174,11 +180,6 @@ class Blog extends Model implements HasMedia
         }
 
         return "{$media->getKey()}/{$media->file_name}";
-    }
-
-    public function scopePublished(Builder $query): Builder
-    {
-        return $query->where('status', 'published');
     }
 
     public function scopeLatest(Builder $query): Builder

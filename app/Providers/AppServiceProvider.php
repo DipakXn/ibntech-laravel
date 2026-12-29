@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Listeners\NotifyOnQueueBusy;
+use App\Listeners\QueueMaintenanceBypassCookieForAdministrator;
 use App\Mail\OutgoingMailLogTracker;
 use App\Models\Article;
 use App\Models\Blog;
@@ -14,19 +16,43 @@ use App\Models\Newsletter;
 use App\Models\Page;
 use App\Models\PressRelease;
 use App\Models\SeoMeta;
+use App\Models\Testimonial;
 use App\Models\WebsiteSetting;
 use App\Models\WhitePaper;
+use App\Observers\BlogSearchPlainObserver;
+use App\Observers\ContentSlugRedirectObserver;
+use App\Observers\EditorialCategoryObserver;
+use App\Observers\EditorialPublicationObserver;
+use App\Observers\MediaLibraryReferenceMediaObserver;
+use App\Observers\MediaLibraryReferenceModelObserver;
+use App\Observers\PublicContentCacheObserver;
+use App\Observers\SeoMetaObserver;
+use App\Observers\SeoMetableComputedMetadataObserver;
 use App\Observers\SitemapCacheObserver;
+use App\Support\MediaLibrary\MediaLibraryUsage;
 use App\Routing\UrlGenerator;
 use App\Services\Analytics\PageViewTracker;
 use App\Services\CookieConsent\CookieConsentRepository;
 use App\Services\EmailLogService;
+use App\Services\PublicContent\PublicContentCacheService;
 use App\Services\SeoService;
 use App\Services\SmtpSettingService;
 use App\Services\WebsiteSettingService;
 use App\Support\AdminToolbar\AdminToolbar;
 use App\Support\Cloudflare\CloudflareProxies;
+use App\Support\EditorialPublication;
+use App\Support\Health\ApplicationHttpProbe;
+use App\Support\Health\DatabaseConnectivityProbe;
+use App\Support\Health\LaravelApplicationHttpProbe;
+use App\Support\Health\LaravelDatabaseConnectivityProbe;
+use App\Support\Health\StreamTlsCertificateProbe;
+use App\Support\Health\TlsCertificateProbe;
 use App\Support\Mail\SmtpExceptionSanitizer;
+use App\Support\MediaLibrary\LegacyMediaColumns;
+use App\Support\Users\AdministratorAccessAudit;
+use App\Support\Users\PasswordPolicy;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
+use Illuminate\Auth\Events\Login;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Queue\Events\JobFailed;
@@ -67,6 +93,9 @@ class AppServiceProvider extends ServiceProvider
         // The trailing-slash middleware duplicates the request before routing,
         // so handle() and the later terminating callback must share this instance.
         $this->app->singleton(PageViewTracker::class);
+        $this->app->bind(ApplicationHttpProbe::class, LaravelApplicationHttpProbe::class);
+        $this->app->bind(TlsCertificateProbe::class, StreamTlsCertificateProbe::class);
+        $this->app->bind(DatabaseConnectivityProbe::class, LaravelDatabaseConnectivityProbe::class);
     }
 
     /**
@@ -74,7 +103,13 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        PasswordPolicy::register();
+        LegacyMediaColumns::register();
+        $this->warnLegacyAdministratorConfiguration();
+
         $this->trustCloudflareProxies();
+        $this->registerContentSlugRedirectObservers();
+        SeoMeta::observe(SeoMetaObserver::class);
 
         $this->app->terminating(function (): void {
             $this->app->make(PageViewTracker::class)->flush();
@@ -89,6 +124,8 @@ class AppServiceProvider extends ServiceProvider
         } catch (\Throwable) {
             // SMTP settings table may not exist yet during early setup.
         }
+
+        Event::listen(Login::class, QueueMaintenanceBypassCookieForAdministrator::class);
 
         Event::listen(JobProcessing::class, function (): void {
             try {
@@ -127,6 +164,10 @@ class AppServiceProvider extends ServiceProvider
         });
 
         $this->registerSitemapCacheObservers();
+        $this->registerPublicContentCacheObservers();
+        $this->registerEditorialObservers();
+        $this->registerSeoMetableComputedMetadataObservers();
+        $this->registerMediaLibraryReferenceObservers();
 
         Event::listen(JobFailed::class, function (JobFailed $event): void {
             Log::error('Queue job failed.', [
@@ -139,14 +180,74 @@ class AppServiceProvider extends ServiceProvider
             ]);
         });
 
-        Event::listen(QueueBusy::class, function (QueueBusy $event): void {
-            Log::warning('Database queue backlog threshold exceeded.', [
-                'connection' => $event->connection,
-                'queue' => $event->queue,
-                'size' => $event->size,
-                'threshold' => (int) env('QUEUE_MONITOR_MAX', 100),
-            ]);
-        });
+        Event::listen(QueueBusy::class, NotifyOnQueueBusy::class);
+    }
+
+    private function registerContentSlugRedirectObservers(): void
+    {
+        foreach ([Page::class, Industry::class, LandingPage::class, Newsletter::class] as $model) {
+            $model::observe(ContentSlugRedirectObserver::class);
+        }
+    }
+
+    private function registerEditorialObservers(): void
+    {
+        Blog::observe(BlogSearchPlainObserver::class);
+
+        foreach (EditorialPublication::models() as $model) {
+            $model::observe(EditorialPublicationObserver::class);
+            $model::observe(EditorialCategoryObserver::class);
+        }
+    }
+
+    private function registerMediaLibraryReferenceObservers(): void
+    {
+        $mediaClass = config('media-library.media_model', Media::class);
+        $mediaClass::observe(MediaLibraryReferenceMediaObserver::class);
+
+        $referencers = array_merge(
+            MediaLibraryUsage::contentModels(),
+            [
+                Page::class,
+                Industry::class,
+                LandingPage::class,
+                Newsletter::class,
+                Testimonial::class,
+                WebsiteSetting::class,
+                SeoMeta::class,
+            ],
+        );
+
+        foreach (array_unique($referencers) as $model) {
+            $model::observe(MediaLibraryReferenceModelObserver::class);
+        }
+    }
+
+    private function registerSeoMetableComputedMetadataObservers(): void
+    {
+        foreach (
+            [
+                Page::class,
+                Industry::class,
+                LandingPage::class,
+                Newsletter::class,
+                Blog::class,
+                Article::class,
+                CaseStudy::class,
+                Ebook::class,
+                WhitePaper::class,
+                PressRelease::class,
+            ] as $model
+        ) {
+            $model::observe(SeoMetableComputedMetadataObserver::class);
+        }
+    }
+
+    private function registerPublicContentCacheObservers(): void
+    {
+        foreach (PublicContentCacheService::cachedModels() as $model) {
+            $model::observe(PublicContentCacheObserver::class);
+        }
     }
 
     private function registerSitemapCacheObservers(): void
@@ -176,6 +277,27 @@ class AppServiceProvider extends ServiceProvider
      * Trust only Cloudflare's published ranges, and only after config is loaded.
      * The middleware callback in bootstrap/app.php runs before config exists.
      */
+    private function warnLegacyAdministratorConfiguration(): void
+    {
+        if ($this->app->runningUnitTests()) {
+            return;
+        }
+
+        try {
+            $audit = app(AdministratorAccessAudit::class);
+        } catch (\Throwable) {
+            return;
+        }
+
+        $legacy = $audit->legacyEmails();
+
+        if ($this->app->environment('production') && $legacy !== []) {
+            Log::warning('CMS_LEGACY_SUPER_ADMIN_EMAILS is non-empty in production. Administrator access bypasses the users.role column.', [
+                'legacy_email_count' => count($legacy),
+            ]);
+        }
+    }
+
     private function trustCloudflareProxies(): void
     {
         if (! CloudflareProxies::enabled()) {

@@ -11,26 +11,14 @@
     novalidate
 >
     <x-forms.submission-page-url-hidden />
-    <div class="honeypot-field" aria-hidden="true">
-        <label for="{{ $fieldId('website') }}">Website</label>
-        <input
-            id="{{ $fieldId('website') }}"
-            type="text"
-            name="website"
-            wire:model="website"
-            tabindex="-1"
-            autocomplete="off"
-        >
-    </div>
+    <x-forms.honeypot :id-prefix="$idPrefix" />
 
     @if($submitError)
         <p class="contact-form__error contact-form__banner" role="alert">{{ $submitError }}</p>
     @endif
 
     @if($submitted)
-        <x-forms.success-alert title="Request submitted">
-            Thank you. Your message has been submitted.
-        </x-forms.success-alert>
+        <x-forms.success-alert />
     @endif
 
     <div class="contact-form__field">
@@ -121,7 +109,7 @@
     </label>
     @error('acceptedTerms') <p class="contact-form__error" role="alert">{{ $message }}</p> @enderror
 
-    @if($withRecaptcha)
+    @if($this->showsRecaptchaWidget())
         <x-forms.recaptcha class="landing-inquiry-form__recaptcha" errorClass="contact-form__error" />
     @endif
 
@@ -131,7 +119,6 @@
         wire:loading.attr="disabled"
         wire:target="submit"
     >
-        <span wire:loading.remove wire:target="submit">Submit</span>
-        <span wire:loading wire:target="submit">Sending...</span>
+        <x-forms.submit-button-labels label="Submit" />
     </button>
 </form>

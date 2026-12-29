@@ -30,3 +30,5 @@
 
     <button type="button" class="site-ibn-nav-backdrop" hidden aria-label="Close menu"></button>
 </header>
+
+@include('partials.site-search-modal')

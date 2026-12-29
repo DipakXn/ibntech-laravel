@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Livewire\Forms\ContactForm;
 use App\Models\Page;
-use App\Models\SeoMeta;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -23,9 +22,7 @@ class FreeConsultationForApArManagementPageTest extends TestCase
             'status' => 'published',
         ]);
 
-        SeoMeta::query()->create([
-            'metable_type' => Page::class,
-            'metable_id' => $page->id,
+        $page->seoMeta()->create([
             'meta_title' => 'Free Consultation For AP AR Management - IBN Technologies',
             'meta_description' => 'Take control of cash flow with expert AP/AR management from IBN Technologies.',
             'canonical_url' => 'https://www.ibntech.com/free-consultation-for-ap-ar-management/',

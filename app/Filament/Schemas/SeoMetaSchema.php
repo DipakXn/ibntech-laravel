@@ -3,6 +3,7 @@
 namespace App\Filament\Schemas;
 
 use App\Forms\Components\SpatieMediaLibraryFileUpload;
+use App\Rules\ValidJsonLd;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
@@ -177,7 +178,10 @@ class SeoMetaSchema
                         Textarea::make('json_ld')
                             ->label('JSON-LD (raw)')
                             ->rows(6)
-                            ->columnSpanFull(),
+                            ->columnSpanFull()
+                            ->rule(new ValidJsonLd)
+                            ->visible(fn (): bool => auth()->user()?->isAdministrator() ?? false)
+                            ->dehydrated(fn (): bool => auth()->user()?->isAdministrator() ?? false),
                         Toggle::make('schema_generated')
                             ->label('Auto-generate BlogPosting Schema'),
                         Toggle::make('faq_schema')
@@ -219,7 +223,9 @@ class SeoMetaSchema
                         Textarea::make('custom_head_code')
                             ->label('Custom Head Code (raw)')
                             ->rows(4)
-                            ->columnSpanFull(),
+                            ->columnSpanFull()
+                            ->visible(fn (): bool => auth()->user()?->isAdministrator() ?? false)
+                            ->dehydrated(fn (): bool => auth()->user()?->isAdministrator() ?? false),
                     ])
                     ->collapsible(),
             ])
@@ -271,4 +277,5 @@ HTML;
 
         return new HtmlString($html);
     }
+
 }

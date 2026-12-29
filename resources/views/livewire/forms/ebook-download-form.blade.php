@@ -2,6 +2,7 @@
     <input type="hidden" wire:model="formName">
     <input type="hidden" wire:model="pageUrl">
     <x-forms.lead-source-hidden />
+    <x-forms.honeypot :id-prefix="'ebook-'.$this->getId()" />
 
     @if($ebookSlug !== '')
         <input type="hidden" wire:model="ebookSlug">
@@ -47,6 +48,6 @@
     <x-forms.recaptcha errorClass="contact-form__error" />
 
     <button type="submit" class="contact-form__submit case-study-download-form__submit" wire:loading.attr="disabled" wire:target="submit">
-        {{ $ebookSlug !== '' ? 'Get The eBook' : 'Submit' }}
+        <x-forms.submit-button-labels :label="$ebookSlug !== '' ? 'Get The eBook' : 'Submit'" />
     </button>
 </form>

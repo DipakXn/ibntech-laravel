@@ -14,7 +14,7 @@
     "isDynamicEntry": true
   },
   "resources/css/app.css": {
-    "file": "assets/app-ClgUU_z6.css",
+    "file": "assets/app-MtRuNz3l.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "name": "app",
@@ -23,7 +23,7 @@
     ]
   },
   "resources/css/filament/admin/theme.css": {
-    "file": "assets/theme-0R6Xgtmz.css",
+    "file": "assets/theme-DiUD7wjP.css",
     "src": "resources/css/filament/admin/theme.css",
     "isEntry": true,
     "name": "theme",
@@ -50,7 +50,7 @@
     ]
   },
   "resources/css/industries/ecommerce-and-retail.css": {
-    "file": "assets/ecommerce-and-retail-DHLNM_Xr.css",
+    "file": "assets/ecommerce-and-retail-IilEBTQi.css",
     "src": "resources/css/industries/ecommerce-and-retail.css",
     "isEntry": true,
     "name": "ecommerce-and-retail",
@@ -398,6 +398,15 @@
     "name": "securing-enterprise-ai-data-protection-prompt-integrity-and-governance-at-scale",
     "names": [
       "securing-enterprise-ai-data-protection-prompt-integrity-and-governance-at-scale.css"
+    ]
+  },
+  "resources/css/newsletters/test-newsletter.css": {
+    "file": "assets/test-newsletter-JGzEHpSq.css",
+    "src": "resources/css/newsletters/test-newsletter.css",
+    "isEntry": true,
+    "name": "test-newsletter",
+    "names": [
+      "test-newsletter.css"
     ]
   },
   "resources/css/newsletters/vciso-as-a-service.css": {
@@ -923,7 +932,7 @@
     ]
   },
   "resources/css/pages/construction-documentation-services.css": {
-    "file": "assets/construction-documentation-services-Cdhx6Mss.css",
+    "file": "assets/construction-documentation-services-Bd0nT8tv.css",
     "src": "resources/css/pages/construction-documentation-services.css",
     "isEntry": true,
     "name": "construction-documentation-services",
@@ -932,7 +941,7 @@
     ]
   },
   "resources/css/pages/construction-takeoff-estimation-services.css": {
-    "file": "assets/construction-takeoff-estimation-services-Be3NwYTk.css",
+    "file": "assets/construction-takeoff-estimation-services-ColJzdRm.css",
     "src": "resources/css/pages/construction-takeoff-estimation-services.css",
     "isEntry": true,
     "name": "construction-takeoff-estimation-services",
@@ -941,7 +950,7 @@
     ]
   },
   "resources/css/pages/contact-us.css": {
-    "file": "assets/contact-us-Cj2RVaqq.css",
+    "file": "assets/contact-us-DpDKldpl.css",
     "src": "resources/css/pages/contact-us.css",
     "isEntry": true,
     "name": "contact-us",
@@ -1463,7 +1472,7 @@
     ]
   },
   "resources/css/pages/home.css": {
-    "file": "assets/home-BsDrnYX2.css",
+    "file": "assets/home-QP_w_kzc.css",
     "src": "resources/css/pages/home.css",
     "isEntry": true,
     "name": "home",
@@ -1928,7 +1937,7 @@
     ]
   },
   "resources/css/pages/robotics-process-automation.css": {
-    "file": "assets/robotics-process-automation-BVz3Hd-G.css",
+    "file": "assets/robotics-process-automation-Nx76cYi6.css",
     "src": "resources/css/pages/robotics-process-automation.css",
     "isEntry": true,
     "name": "robotics-process-automation",
@@ -2111,7 +2120,7 @@
     ]
   },
   "resources/css/pages/testimonials.css": {
-    "file": "assets/testimonials-BypKQX7S.css",
+    "file": "assets/testimonials-Dd7q0RBI.css",
     "src": "resources/css/pages/testimonials.css",
     "isEntry": true,
     "name": "testimonials",
@@ -2433,7 +2442,7 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-BnZtcCZm.js",
+    "file": "assets/app-BKSByix_.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,

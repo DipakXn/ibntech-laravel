@@ -4,10 +4,9 @@ namespace App\Services\WordPress;
 
 use App\Models\PressRelease;
 use App\Models\PressReleaseImport;
-use App\Models\SeoMeta;
 use App\Support\BlockContent;
+use App\Support\BlockContent\BlockContentMediaMaintenance;
 use Carbon\Carbon;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Throwable;
@@ -224,11 +223,13 @@ class PressReleaseImporter
             return;
         }
 
-        $pressRelease = $this->writePost($post, $publishedAt, $blocks);
+        $pressRelease = app(BlockContentMediaMaintenance::class)->defer(function () use ($post, $publishedAt, $blocks, $featured, $images, $report): PressRelease {
+            $pressRelease = $this->writePost($post, $publishedAt, $blocks);
 
-        $this->importMedia($pressRelease, $featured['url'] ?? null, $images, $report);
+            $this->importMedia($pressRelease, $featured['url'] ?? null, $images, $report);
 
-        Cache::forget("press-release:{$pressRelease->slug}");
+            return $pressRelease->fresh(['seoMeta', 'media']);
+        });
 
         $report->created++;
         $report->createdSlugs[] = $pressRelease->slug;
@@ -255,11 +256,8 @@ class PressReleaseImporter
             $pressRelease->featured_image = null;
             $pressRelease->save();
 
-            SeoMeta::query()->updateOrCreate(
-                [
-                    'metable_type' => PressRelease::class,
-                    'metable_id' => $pressRelease->id,
-                ],
+            $pressRelease->seoMeta()->updateOrCreate(
+                [],
                 $this->plannedSeo($post, $blocks, $publishedAt),
             );
 

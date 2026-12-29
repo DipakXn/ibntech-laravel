@@ -71,6 +71,13 @@ class LeadForm
                             ->label('Form')
                             ->options(Lead::formOptions())
                             ->required(),
+                        Select::make('status')
+                            ->label('Status')
+                            ->options([
+                                Lead::STATUS_NEW => 'New',
+                                Lead::STATUS_SPAM => 'Spam',
+                            ])
+                            ->required(),
                         Textarea::make('message')
                             ->rows(4)
                             ->columnSpanFull(),
@@ -78,6 +85,21 @@ class LeadForm
                             ->label('Page URL')
                             ->url()
                             ->columnSpanFull(),
+                        Placeholder::make('utm_source_display')
+                            ->label('UTM source')
+                            ->content(fn (?Lead $record): string => $record?->utm_source ?: '—'),
+                        Placeholder::make('utm_medium_display')
+                            ->label('UTM medium')
+                            ->content(fn (?Lead $record): string => $record?->utm_medium ?: '—'),
+                        Placeholder::make('utm_campaign_display')
+                            ->label('UTM campaign')
+                            ->content(fn (?Lead $record): string => $record?->utm_campaign ?: '—'),
+                        Placeholder::make('utm_term_display')
+                            ->label('UTM term')
+                            ->content(fn (?Lead $record): string => $record?->utm_term ?: '—'),
+                        Placeholder::make('utm_content_display')
+                            ->label('UTM content')
+                            ->content(fn (?Lead $record): string => $record?->utm_content ?: '—'),
                         TextInput::make('ip_address')
                             ->label('IP Address')
                             ->maxLength(45),

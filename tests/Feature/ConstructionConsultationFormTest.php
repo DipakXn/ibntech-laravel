@@ -183,6 +183,34 @@ class ConstructionConsultationFormTest extends TestCase
             ->assertSet('step', 2);
     }
 
+    public function test_honeypot_submission_is_ignored_on_final_step(): void
+    {
+        Queue::fake();
+
+        Livewire::test(ConstructionConsultationForm::class)
+            ->set('name', 'Bot User')
+            ->set('email', 'bot-consult@example.com')
+            ->set('phone', '+14155550123')
+            ->set('pageUrl', 'https://example.com/free-consultation-for-construction/')
+            ->set('lookingFor', ConstructionConsultationForm::LOOKING_FOR_DETAILED)
+            ->call('nextStep')
+            ->set('neededService', 'Estimation & Takeoffs')
+            ->set('resourceType', 'Full-Time Dedicated Resource')
+            ->set('hireWhen', 'Just exploring')
+            ->call('nextStep')
+            ->set('message', 'Automated construction consultation spam attempt.')
+            ->set('website', 'https://spam.example')
+            ->call('submit')
+            ->assertHasNoErrors()
+            ->assertSet('submitted', true);
+
+        $this->assertDatabaseMissing('form_submissions', [
+            'email' => 'bot-consult@example.com',
+        ]);
+
+        Queue::assertNothingPushed();
+    }
+
     public function test_step_three_requires_message_before_submit(): void
     {
         Livewire::test(ConstructionConsultationForm::class)

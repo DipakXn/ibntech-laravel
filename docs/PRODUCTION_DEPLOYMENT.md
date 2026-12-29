@@ -173,6 +173,7 @@ DB_PASSWORD=SecureProductionPassword123!
 SESSION_DRIVER=database
 SESSION_LIFETIME=120
 SESSION_ENCRYPT=true
+SESSION_SECURE_COOKIE=true
 SESSION_PATH=/
 SESSION_DOMAIN=ibntech.com
 
@@ -211,6 +212,38 @@ RECAPTCHA_SECRET_KEY=6Lxxxxxx_YOUR_PRODUCTION_SECRET_KEY
 # Vite App Name
 VITE_APP_NAME="${APP_NAME}"
 ```
+
+### Session security (local vs HTTPS servers)
+
+Filament admin authentication uses Laravel’s session cookie. With the default `SESSION_DRIVER=database`, session payloads live in the `sessions` table. On HTTPS staging and production, encrypt that data at rest and mark the session cookie `Secure` so the session ID is not sent over cleartext HTTP.
+
+**Recommended values**
+
+| Environment | `APP_URL` | `SESSION_ENCRYPT` | `SESSION_SECURE_COOKIE` | `SESSION_DOMAIN` |
+|---|---|---|---|---|
+| Local | `http://…` | `false` (`.env.example` default) | unset or `false` | unset / `null` |
+| Staging | `https://dev.ibntech.com` | `true` | `true` | e.g. `dev.ibntech.com` |
+| Production | `https://ibntech.com` | `true` | `true` | e.g. `ibntech.com` |
+
+[`config/session.php`](../config/session.php) maps these variables. `SESSION_HTTP_ONLY` defaults to `true` and `SESSION_SAME_SITE` defaults to `lax`; you normally do not need to change them for the admin panel.
+
+**Local HTTP development** — Keep `SESSION_ENCRYPT=false` and leave `SESSION_SECURE_COOKIE` unset (or `false`) when `APP_URL` uses `http://`, as in `.env.example`. Browsers do not send `Secure` cookies on plain HTTP. If you set `SESSION_SECURE_COOKIE=true` locally while browsing over HTTP (`php artisan serve`, XAMPP, and similar), the session never sticks and `/admin` login loops.
+
+**Staging and production (HTTPS)** — Set `SESSION_ENCRYPT=true` so Laravel encrypts serialized session data before writing to storage (requires a stable `APP_KEY`). Set `SESSION_SECURE_COOKIE=true` so the session cookie includes the `Secure` attribute. This flag is explicit: it does not follow `APP_URL` automatically.
+
+**Cloudflare** — When Cloudflare proxy trust is enabled, [`AppServiceProvider`](../app/Providers/AppServiceProvider.php) honors forwarded protocol headers for URL generation. That does not replace `SESSION_SECURE_COOKIE=true` on HTTPS deployments.
+
+**After changing session variables** on a server:
+
+```bash
+php artisan optimize:clear
+php artisan cms:optimize
+```
+
+**Verification** — Sign in at `/admin`. In browser devtools → Application → Cookies, confirm the `{app}-session` cookie shows **Secure** and **HttpOnly** on staging and production, and that you remain signed in after navigation.
+
+> [!NOTE]
+> Edit session variables only in each server’s `.env`. Do not copy production `.env` into Git, and do not overwrite live environment files from this repository.
 
 ### Media PATH `.env` Setup by Environment
 
@@ -533,7 +566,11 @@ php artisan db:seed --force
 > | Administrator | `admin@example.com` | `password` |
 > | Author | `author@example.com` | `password` |
 >
-> **Change these passwords immediately** after first login at `/admin`. Prefer creating production users with real emails before go-live and disabling or deleting demo accounts.
+> **Change these passwords immediately** after first login at `/ibn-tech-cms-login`. Prefer creating production users with real emails before go-live and deactivating or deleting demo accounts.
+>
+> Seeding does not overwrite an existing user's password or role. On a new production database, set `SEED_ADMIN_PASSWORD` before `db:seed`. Leave `CMS_LEGACY_SUPER_ADMIN_EMAILS` empty so administrator access comes only from the role column. The local default password `password` is not used outside the local environment.
+>
+> Before go-live (and after any change to administrator env vars), run `php artisan cms:audit-administrators --strict`. If legacy-only administrators appear, run `php artisan cms:promote-legacy-administrators --execute`, then clear `CMS_LEGACY_SUPER_ADMIN_EMAILS`, run `php artisan config:cache`, and audit again.
 
 > [!TIP]
 > On an existing production database that already has content, run **only** `php artisan migrate --force`. Do **not** re-seed `CmsDemoSeeder` unless you intentionally want demo content.
@@ -654,6 +691,10 @@ APP_DEBUG=false
 APP_URL=https://dev.ibntech.com
 DB_DATABASE=cpaneluser_ibn_stg
 
+SESSION_ENCRYPT=true
+SESSION_SECURE_COOKIE=true
+SESSION_DOMAIN=dev.ibntech.com
+
 MEDIA_DISK=media
 MEDIA_ROOT=/home/devtech/public_html/uploads
 MEDIA_URL=/uploads
@@ -669,9 +710,10 @@ RECAPTCHA_SITE_KEY=...
 RECAPTCHA_SECRET_KEY=...
 ```
 
-4. **Prevent Search Engine Indexing**: In Website Settings / SEO defaults for staging, set robots to `noindex, nofollow` (and ensure staging `robots.txt` disallows crawling) to avoid duplicate-content penalties.
-5. **Path bootstrapping**: `public/bootstrap-path.php` already maps `dev.ibntech.com` to `/home/devtech/ibntech-core` and `ibntech.com` / `www.ibntech.com` to `/home/ibntech/ibntech-core`. Do not point it at `ibntech-staging`.
-6. **Admin uploads**: the Cloudflare zone for `ibntech.com` also covers `dev.ibntech.com`. Filament uploads need the WAF skip in [Issue 10](#issue-10-admin-file-upload-returns-403-cloudflare-owasp), PHP limits of `upload_max_filesize = 12M` and `post_max_size = 16M` ([Issue 12](#issue-12-pdf-or-large-file-upload-returns-422)), and the absolute `MEDIA_ROOT` above so previews are not 404 ([Issue 11](#issue-11-upload-succeeds-but-the-preview-url-returns-404)).
+4. **Session security**: Staging is served over HTTPS. Use the same `SESSION_ENCRYPT=true` and `SESSION_SECURE_COOKIE=true` as production, with `SESSION_DOMAIN=dev.ibntech.com` and `APP_URL=https://dev.ibntech.com`. See [Session security (local vs HTTPS servers)](#session-security-local-vs-https-servers).
+5. **Prevent Search Engine Indexing**: In Website Settings / SEO defaults for staging, set robots to `noindex, nofollow` (and ensure staging `robots.txt` disallows crawling) to avoid duplicate-content penalties.
+6. **Path bootstrapping**: `public/bootstrap-path.php` already maps `dev.ibntech.com` to `/home/devtech/ibntech-core` and `ibntech.com` / `www.ibntech.com` to `/home/ibntech/ibntech-core`. Do not point it at `ibntech-staging`.
+7. **Admin uploads**: the Cloudflare zone for `ibntech.com` also covers `dev.ibntech.com`. Filament uploads need the WAF skip in [Issue 10](#issue-10-admin-file-upload-returns-403-cloudflare-owasp), PHP limits of `upload_max_filesize = 12M` and `post_max_size = 16M` ([Issue 12](#issue-12-pdf-or-large-file-upload-returns-422)), and the absolute `MEDIA_ROOT` above so previews are not 404 ([Issue 11](#issue-11-upload-succeeds-but-the-preview-url-returns-404)).
 
 ---
 
@@ -796,6 +838,7 @@ Complete this verification protocol immediately following every production relea
 - [ ] `.env` is not web-accessible. It lives in `ibntech-core/`, not in `public_html/`.
 - [ ] Default seeder passwords changed.
 - [ ] Production reCAPTCHA keys are hostname-correct.
+- [ ] On HTTPS staging and production: `SESSION_ENCRYPT=true` and `SESSION_SECURE_COOKIE=true` (see [Session security](#session-security-local-vs-https-servers)).
 
 ---
 
@@ -1034,6 +1077,20 @@ post_max_size = 16M
 
 ---
 
+### Issue 13: Filament admin login loops or session does not persist
+
+**Symptom**: `/admin` accepts credentials then returns to the login screen, or every click signs you out. Locally, the same `.env` may have worked on HTTPS but fails on `http://localhost`.
+
+**Root Cause** (check in order):
+
+1. **`SESSION_SECURE_COOKIE=true` while using HTTP** — Browsers withhold `Secure` cookies on cleartext sites. Use `false` or omit the variable for local HTTP; use `true` only when users reach the site over HTTPS.
+2. **Missing `sessions` table** — Run `php artisan migrate` so the database session driver can store rows.
+3. **Missing or rotated `APP_KEY`** — Required when `SESSION_ENCRYPT=true`. Run `php artisan key:generate` only on a new environment; rotating production `APP_KEY` invalidates existing encrypted data and sessions.
+
+**Solution**: Match session variables to the environment table in [Session security (local vs HTTPS servers)](#session-security-local-vs-https-servers). After `.env` changes, run `php artisan optimize:clear` and `php artisan cms:optimize`. Confirm the session cookie in devtools (Secure on HTTPS servers, not required on local HTTP).
+
+---
+
 ## 10. Production Deployment Checklist
 
 Use this checklist for every production release.
@@ -1062,12 +1119,14 @@ php artisan down --secret="ibn-deploy-2026"
 - [ ] Upload updated core files to `/home/devtech/ibntech-core/` (preserve `.env` and `storage/`).
 - [ ] Upload updated Vite build to `public_html/build/`.
 - [ ] Confirm `bootstrap-path.php` maps staging to `/home/devtech/ibntech-core` and production to `/home/ibntech/ibntech-core`.
-- [ ] Execute database migrations (`php artisan migrate --force`).
+- [ ] If the release added migrations: run them **after** deploy verify and DB backup (`artisan migrate --force` via one-time cPanel cron from `ibntech-core`, log `laravel-migration.log`; not part of `deploy.sh`). See [DEPLOYMENT-GitHub-GUIDE.md §21](DEPLOYMENT-GitHub-GUIDE.md#21-database-migrations).
 - [ ] Execute media migration only if needed (`php artisan media:migrate-to-uploads-disk`).
 - [ ] Verify permissions (`775` on `storage`, `bootstrap/cache`, and writable `uploads`).
 - [ ] Clear any uploaded/stale cache, then rebuild on the server only (`php artisan optimize:clear`, then `php artisan cms:optimize`, `filament:optimize`).
 - [ ] Restart queue workers (`php artisan queue:restart` or rely on cron `--stop-when-empty`).
 - [ ] Disable maintenance mode (`php artisan up`).
+
+**Note:** Deploy maintenance (`artisan down` / `up` and `storage/framework/maintenance.php`) is separate from **Maintenance Mode** in Filament (`website_settings.maintenance_enabled`). The panel toggle does not run those Artisan commands. If editors enabled CMS maintenance for content work, turn it off under **Administration → Maintenance Mode** after verification.
 
 ### Phase 3: Post-Deployment Verification
 
@@ -1082,9 +1141,43 @@ php artisan down --secret="ibn-deploy-2026"
 
 ## 11. Future Updates, Maintenance & Backups
 
-### Updating Code on Production
+### Git deploy and database migrations (normal releases)
 
-To deploy incremental code updates:
+Day-to-day releases use Git and cPanel **Deploy HEAD**, which runs [`deploy.sh`](deploy.sh) via [`.cpanel.yml`](../.cpanel.yml). That script updates code, Composer dependencies, and Linux caches. It **does not** run database migrations.
+
+When a release adds files under `database/migrations/`:
+
+1. Deploy to **staging** and verify the site.
+2. Back up the **staging** database.
+3. Run migrations on staging (cPanel cron from `ibntech-core`, or SSH `migrate.sh`). See [DEPLOYMENT-GitHub-GUIDE.md §21](DEPLOYMENT-GitHub-GUIDE.md#21-database-migrations).
+4. Verify staging again, then deploy **production** and verify.
+5. Back up the **production** database.
+6. Run production migrations (separate cron or `migrate.sh --approve --production`).
+7. Remove or disable the migration cron after the log shows success.
+
+**Staging migration cron** (one-time job; use `--force`; delete cron after success):
+
+```bash
+cd /home/devtech/ibntech-core && /usr/local/bin/ea-php84 artisan migrate --force >> /home/devtech/laravel-migration.log 2>&1
+```
+
+**Production migration cron** (after staging is verified):
+
+```bash
+cd /home/ibntech/ibntech-core && /usr/local/bin/ea-php84 artisan migrate --force >> /home/ibntech/laravel-migration.log 2>&1
+```
+
+Log file: `/home/{account}/laravel-migration.log`. Prefer `migrate:status` in the same job or in Terminal before `--force` (examples in the GitHub guide).
+
+If you use cron for migrations and not `migrate.sh`, rebuild caches afterward:
+
+```bash
+cd /home/ibntech/ibntech-core && /usr/local/bin/ea-php84 artisan optimize:clear && /usr/local/bin/ea-php84 artisan cms:optimize
+```
+
+### Updating Code on Production (manual / legacy checklist)
+
+Automated Git deploy replaces most of this list. Use it for understanding or one-off manual work. Migrations remain a **separate** step after deploy (see above).
 
 ```bash
 cd /home/ibntech/ibntech-core
@@ -1093,14 +1186,11 @@ cd /home/ibntech/ibntech-core
 php artisan down --secret="ibn-maintenance-key"
 
 # 2. Upload updated files / pull git changes (preserve .env, storage/, and public uploads)
-# git pull origin main
+# Prefer: cPanel Deploy HEAD → deploy.sh
 
-# 3. Install production PHP deps if composer.lock changed
-# composer install --no-dev --optimize-autoloader
+# 3–4. Composer, assets: handled by deploy.sh on Git deploy
 
-# 4. Sync new public/build assets into the document root
-
-# 5. Run database migrations
+# 5. Run database migrations (separate step — cron or migrate.sh, not deploy.sh)
 php artisan migrate --force
 
 # 6. Clear and rebuild framework caches

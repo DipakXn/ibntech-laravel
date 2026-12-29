@@ -237,7 +237,7 @@ const postMetric = (config, action) => {
         return;
     }
 
-    const body = new URLSearchParams({ action });
+    const body = new URLSearchParams({ action, token: config.metricsToken || '' });
 
     if (navigator.sendBeacon) {
         navigator.sendBeacon(config.metricsUrl, body);

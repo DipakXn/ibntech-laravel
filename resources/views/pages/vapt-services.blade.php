@@ -27,7 +27,7 @@
         [
             'icon' => 'fa-network-wired',
             'title' => 'Network Penetration Testing',
-            'text' => 'Internal and External Network Penetration Testing simulates real-world attacks to uncover and remediate vulnerabilities in your public-facing infrastructure.',
+            'text' => 'Our network penetration testing services cover Internal and External Network Penetration Testing, which simulates real-world attacks to uncover and remediate vulnerabilities in your public-facing and internal infrastructure.',
             'points' => ['ACLs, routing, and authentication flaws', 'Privilege escalation and lateral movement risks', 'Insecure or deprecated protocols', 'Firewall and router misconfigurations', 'Overprivileged accounts and default credentials'],
         ],
         [
@@ -73,7 +73,7 @@
         ['icon' => 'pc-check-icon.webp', 'title' => 'Automated Scanning', 'text' => 'Tools like Nessus, Burp, Nmap'],
         ['icon' => 'pc-cog-icon.webp', 'title' => 'Manual Penetration Testing', 'text' => 'Exploits validated by analysts'],
         ['icon' => 'light-blub-icon.webp', 'title' => 'Risk Reporting & Prioritization', 'text' => 'CVSS-based ranking, executive overview, compliance mapping'],
-        ['icon' => 'doc-data-icon.webp', 'title' => 'Remediation Support & Retesting', 'text' => 'Fix validation, on-demand retests, consultative support'],
+        ['icon' => 'doc-data-icon.webp', 'title' => 'Remediation Support & Retesting', 'text' => 'Fix validation, on-demand retests, consultative support from a dedicated VAPT consultant'],
         ['icon' => 'pc-cog-icon.webp', 'title' => 'Continuous PTaaS Option', 'text' => 'Recurring scans, dashboards, SOC integration, live issue tracking, monthly review, subscription savings.'],
     ];
 
@@ -84,7 +84,7 @@
         ['icon' => 'fa-gauge-high', 'title' => 'PTaaS-Enabled Testing', 'text' => 'Real-time dashboards, issue tracking, remediation workflows, retesting, and SLA-based support.'],
         ['icon' => 'fa-route', 'title' => 'End-to-End Engagements', 'text' => 'From asset discovery and risk identification to remediation planning and validation.'],
         ['icon' => 'fa-sliders', 'title' => 'Flexible Service Models', 'text' => 'One-time assessments, retainer engagements, customized SLAs, and on-demand testing options.'],
-        ['icon' => 'fa-building', 'title' => 'SMB & Enterprise Ready', 'text' => 'Cost-effective solutions customized to growing businesses and mid-market organizations preparing for third-party audits.'],
+        ['icon' => 'fa-building', 'title' => 'SMB & Enterprise Ready', 'text' => 'Cost-effective solutions customized to growing businesses and mid-market organizations preparing for third-party audits or comparing VAPT vendors.'],
         ['icon' => 'fa-trophy', 'title' => 'Proven Track Record', 'text' => '1,000+ VAPT engagements delivered across 50+ industries in India and globally.'],
         ['icon' => 'fa-brain', 'title' => 'Threat Intelligence-Driven Testing', 'text' => 'Updated with the latest CVEs, zero-day vulnerabilities, exploit techniques, and attacker TTPs.'],
         ['icon' => 'fa-lock', 'title' => 'ISO 27001:2022 Certified Organization', 'text' => 'Committed to maintaining the highest standards of information security and data protection.'],
@@ -92,8 +92,8 @@
 
     $benefits = [
         ['title' => 'Rapid Risk Visibility', 'text' => 'Critical vulnerabilities identified within days'],
-        ['title' => 'Compliance-Ready Deliverables', 'text' => 'Audit-ready for HIPAA, ISO 27001, SOC 2, GDPR, CERT‑IN'],
-        ['title' => 'High Risk Remediation', 'text' => 'Achieve up to 85‑95% risk reduction postfix.'],
+        ['title' => 'Compliance-Ready Deliverables', 'text' => 'Audit-ready VAPT report for HIPAA, ISO 27001, SOC 2, GDPR, CERT‑IN '],
+        ['title' => 'High Risk Remediation', 'text' => 'Achieve up to 85‑95% risk reduction post-fix.'],
         ['title' => 'Scalable Pricing', 'text' => 'Enterprise-grade testing without the high cost'],
         ['title' => 'Long-Term Security Strategy', 'text' => 'PTaaS builds long-term resilience and maturity'],
     ];
@@ -103,63 +103,7 @@
         'MobSF.webp', 'Nikto.webp', 'Cobalt-Strike.webp', 'Manage-Engine.webp', 'amazon-inspector.webp', 'kali-logo.webp',
     ];
 
-    $vaptTestimonials = [
-        [
-            'name' => 'Raj Soni',
-            'role' => 'Senior Compliance Officer, IMRIEL',
-            'quote' => 'As one of our valued vendors, we would like to take this opportunity to thank you for your efforts and collaboration with us over the past year. We have conducted a thorough evaluation of your performance and are pleased to inform you that based on our assessment, your overall performance has been good. We have assigned a rating of Grade A to your company. We value our partnership with you, and we believe that by working together, we can continue to achieve mutually beneficial results. We appreciate your attention to this matter and look forward to your continued support. Thank you for your cooperation.',
-        ],
-        [
-            'name' => 'Syed Muhammad Umair',
-            'role' => 'Senior Technical Manager, Ephlux',
-            'quote' => 'I wanted to take a moment to express my gratitude for the outstanding support and completion of the VAPT process by you and your team. Your dedication and hard work are truly appreciated. I am looking forward to a smooth closure and continuing our successful collaboration. Thanks for the prompt VA/PT testing, and in the call today we witnessed some good findings. We really appreciate the efforts made by the Cloud IBN team. Keep the pace up guys!',
-        ],
-        [
-            'name' => 'Vishal Tompe',
-            'role' => 'Senior IT Associate, Digitalzone',
-            'quote' => "You're very welcome and thank you for completing the VAPT project! I'm glad to hear that the project went smoothly and that the team worked together effectively. It's important to acknowledge all team members' hard work and dedication, and I'm sure your leadership played a significant role in the project's success.",
-        ],
-        [
-            'name' => 'Meera',
-            'role' => 'Technologist, Metamorphtech',
-            'quote' => 'Appreciate the efforts taken by you and your team for completing the VAPT of our applications. Based on your reports, we have applied fixes and submitted the applications for VAPT at the customer end.',
-        ],
-        [
-            'name' => 'Kailas Kadam',
-            'role' => 'Project Manager, Asset Analytix',
-            'quote' => 'Thank you for the service. I wanted to extend my heartfelt appreciation to help me complete the test and provide me with the VAPT test report and update it when needed. I also definitely would like to extend my gratitude the all the other people involved in this project. I\'ll be sure to reach out to you if I require any assistance soon. Thank you once again.',
-        ],
-        [
-            'name' => 'Arun Seby',
-            'role' => 'CSA, Aurionpro Solutions Ltd.',
-            'quote' => 'Thank you for confirming the completion of the VAPT project. I appreciate the effort your team put into this engagement. It was great working with you; all the communication was smooth, and the findings were clear and helpful. Please pass on my thanks to your security team for their hard work and support throughout the process. Looking forward to working with you again in the future.',
-        ],
-        [
-            'name' => 'Ardhendu Rout',
-            'role' => 'Lead DBA - IT, Innofin Solutions Pvt Ltd.',
-            'quote' => 'We at Lendenclub sincerely appreciate your team\'s outstanding efforts and dedication in successfully completing the Vulnerability Assessment and Penetration Testing (VAPT) project. The results of the VAPT process have provided us with invaluable insights and actionable recommendations that will significantly strengthen our overall security posture. The smooth and timely completion of this crucial task would not have been possible without your diligence and expertise. Once again, thank you for your exceptional efforts. We look forward to continuing to work with you and the team on future projects with the same level of enthusiasm and excellence. Wishing you continued success.',
-        ],
-        [
-            'name' => 'Syam Srinivas',
-            'role' => 'Co-Founder & CTO, MicroGrid Technologies Pvt Ltd.',
-            'quote' => 'Dear IBN Team, On behalf of our team, I would like to extend our sincere gratitude and appreciation for the exceptional support and collaboration you provided throughout the VAPT and Source Code Review for CTA Harbour Project. Your team’s dedication to identifying vulnerabilities, thoroughly reviewing the source code, and providing valuable insights has been immensely helpful. We truly value the professionalism and expertise you brought to the table. A special thank you for going above and beyond, especially in assisting us to close this engagement outside of the initially agreed timeline. Your flexibility and extended support were critical in ensuring we could address all necessary areas and complete the project successfully. We look forward to continuing our partnership on future projects and are grateful for your ongoing commitment to excellence. Once again, thank you for your hard work and support.',
-        ],
-        [
-            'name' => 'Varun Joneja',
-            'role' => 'Senior Custom Software Development, ISC IT Services Pvt Ltd.',
-            'quote' => 'Thank you for the prompt responses yesterday for the final report and certificate, they both are in order. Appreciate it. Thank you very much for your support during this process. You and your team conducted the testing successfully and promptly. Thanks to Piyush for his assistance in setting this up.',
-        ],
-        [
-            'name' => 'Sambhav Jain',
-            'role' => 'Cybersecurity Analyst, SparxIT Solutions Pvt Ltd.',
-            'quote' => 'I wanted to take a moment to share our feedback regarding the recent work delivered by your team. We are pleased with the outcome; the deliverables met all expectations. Your team demonstrated strong professionalism, clear communication, and timely execution throughout the engagement. We especially appreciate the prompt responses and the smooth coordination during the process. Thank you for the great work, support and being a reliable partner. We look forward to continuing this collaboration.',
-        ],
-        [
-            'name' => 'Laveena Khushalani',
-            'role' => 'Founder\'s Office, Enbraun Technologies Pvt Ltd.',
-            'quote' => 'Thank you for your cooperation and for all the support your team has provided throughout this process.',
-        ],
-    ];
+    $vaptTestimonials = \App\Support\Testimonials\Testimonials::cards('vapt-services');
 
     $indiaLocations = [
         ['title' => 'VAPT Services in Bangalore', 'text' => "India's Silicon Valley - Helping Bangalore's SaaS and technology innovators stay secure with expert-led VAPT assessments"],
@@ -188,7 +132,7 @@
         ['icon' => 'fa-sitemap', 'title' => 'Compliance Mapping', 'text' => 'Findings mapped to ISO 27001, SOC 2, PCI DSS, HIPAA, and CERT-IN requirements.'],
         ['icon' => 'fa-wrench', 'title' => 'Remediation Recommendations', 'text' => 'Actionable guidance to address vulnerabilities and strengthen cybersecurity.'],
         ['icon' => 'fa-rotate', 'title' => 'Retesting & Validation Report', 'text' => 'Verification that identified vulnerabilities have been successfully remediated.'],
-        ['icon' => 'fa-stamp', 'title' => 'Attestation & Closure Letter', 'text' => 'Audit-ready documentation for compliance, regulatory, and customer requirements.'],
+        ['icon' => 'fa-stamp', 'title' => 'Attestation & Closure Letter', 'text' => 'Audit-ready documentation, including a VAPT certificate, for compliance, regulatory, and customer requirements.'],
     ];
 
     $industries = [
@@ -230,7 +174,7 @@
         ['q' => 'Can IBN Technologies VAPT help protect against cyberattacks?', 'a' => 'Yes. IBN Technologies VAPT services identify and fix security vulnerabilities before attackers can exploit them, helping reduce the risk of cyberattacks, data breaches, and business disruptions.'],
         ['q' => 'How is VAPT conducted using IBN Technologies?', 'a' => 'IBN Technologies conducts VAPT using automated scanning methods combined with testing processes to find weaknesses and mimic possible attacks.'],
         ['q' => 'How does IBN Technologies prioritize the vulnerabilities discovered during VAPT?', 'a' => 'IBN Technologies prioritizes the most threatening vulnerabilities found using VAPT to mitigate serious risks first.'],
-        ['q' => 'How do I get started with IBN Technologies VAPT services?', 'a' => 'You can request a consultation with IBN Technologies experts who will customize a VAPT solution for your business after assessing your specific needs.'],
+        ['q' => 'How do I get started with IBN Technologies VAPT services?', 'a' => 'You can request a consultation with IBN Technologies experts, including a VAPT consultant, who will customize a VAPT solution for your business after assessing your specific needs.'],
         ['q' => 'Does IBN Technologies provide VAPT services outside India?', 'a' => 'Yes. We deliver remote and on-site VAPT services for organizations across the USA, UK, UAE, Australia, Singapore, and other global regions.'],
         ['q' => 'What frameworks and standards does IBN Technologies follow for VAPT?', 'a' => 'Our assessments align with OWASP, PTES, NIST, OSSTMM, CERT-In guidelines, ISO 27001, PCI DSS, SOC 2, and other industry standards.'],
         ['q' => 'How much Does VAPT cost in India?', 'a' => 'Every environment is different, so VAPT costs depend on the size, complexity, and scope of your assessment. We provide transparent, customized pricing with no hidden fees, ensuring you get the right level of security testing for your business and budget.'],
@@ -311,7 +255,7 @@
                         message-placeholder="Describe your security testing requirements"
                         submit-label="BOOK A CONSULTATION"
                         layout="vapt"
-                        thank-you-url="/thanks-you-for-cybersecurity/"
+                        thank-you-url="/thank-you-for-cybersecurity/"
                     />
                 </div>
             </div>
@@ -347,8 +291,8 @@
             <div class="site-shell">
                 <div class="vapt-what-card">
                     <div class="vapt-what-card__copy">
-                        <h2 id="vapt-what-title">What is VAPT? Security Insights for Indian &amp; Global Businesses</h2>
-                       <p>Vulnerability Assessment and Penetration Testing (VAPT) is a structured cybersecurity approach that combines automated vulnerability identification with real-world attack simulation to assess and validate security risks.  </p>
+                        <h2 id="vapt-what-title">What is VAPT Testing? VA vs PT for Compliance &amp; Security</h2>
+                       <p>Vulnerability Assessment and Penetration Testing is a structured cybersecurity approach that combines automated vulnerability identification with real-world attack simulation to assess and validate security risks.  </p>
                        <p>By utilizing comprehensive VAPT audit services, organizations can strengthen their security posture, remediate exploitable weaknesses, and achieve seamless compliance with CERT-In, RBI, SEBI, IRDAI, UIDAI, ISO 27001, SOC 2, PCI DSS, HIPAA, and DPDP Act standards. </p>
                         <div class="vapt-keywords" aria-label="VAPT strengths">
                             <span>Visibility</span>
@@ -369,7 +313,7 @@
                             <div class="vapt-what-card__icon" aria-hidden="true"><i class="fa-solid fa-bullseye"></i></div>
                             <div>
                                 <h3>Penetration Testing (PT)</h3>
-                                <p>Involves exploiting vulnerabilities. To build a strong security posture, pen testing should be integrated with vulnerability assessments and supported by a well-defined incident response plan.</p>
+                                <p>Pen testing in cyber security involves exploiting vulnerabilities. To build a strong security posture, pen testing should be integrated with vulnerability assessments and supported by a well-defined incident response plan.</p>
                             </div>
                         </article>
                     </div>
@@ -468,9 +412,7 @@
             <div class="site-shell">
                 <div class="section-heading">
                     <h2 id="vapt-why-title">Why Choose IBN Technologies for Penetration Testing and VAPT Services?</h2>
-                    <p>
-                    Partner with IBN Technologies, a trusted VAPT service provider powered by CEH and OSCP-certified experts who keep your infrastructure secure. We go beyond basic vulnerability assessment services by conducting deep manual exploitation and delivering robust risk mitigation strategies.  
-                    </p>
+                    <p>When choosing among VAPT companies, partner with IBN Technologies, a trusted VAPT service provider powered by CEH and OSCP-certified experts who keep your infrastructure secure. We go beyond basic vulnerability assessment services by conducting deep manual exploitation and delivering robust risk mitigation strategies.</p>
                 </div>
                 <div class="vapt-why-grid">
                     @foreach ($whyChoose as $item)
@@ -580,7 +522,7 @@
                 </div>
 
                 <div x-show="tab === 'india'" x-cloak>
-                    <p class="article-excerpt" style="margin-bottom: 1.25rem;">Security testing serving organizations across India with remote and on-site VAPT expertise.</p>
+                    <p class="article-excerpt" style="margin-bottom: 1.25rem;">Security testing serving organizations across India with remote and on-site VAPT expertise, making IBN a dependable choice for VAPT in India.</p>
                     <div class="vapt-location-grid">
                         @foreach ($indiaLocations as $location)
                             <article class="vapt-location-card">

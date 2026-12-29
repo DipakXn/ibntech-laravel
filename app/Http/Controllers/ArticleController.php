@@ -63,7 +63,8 @@ class ArticleController extends Controller
             $articles,
             $resolved,
             'Articles',
-            'Explore insights on bookkeeping, payroll, tax, and automation from IBN Technologies. Stay informed with expert articles on finance outsourcing.'
+            'Explore insights on bookkeeping, payroll, tax, and automation from IBN Technologies. Stay informed with expert articles on finance outsourcing.',
+            'article',
         );
 
         return response()->view('articles.index', compact('articles'));

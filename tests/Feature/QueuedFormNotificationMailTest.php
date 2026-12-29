@@ -20,8 +20,10 @@ use App\Services\EmailLogService;
 use App\Services\LeadService;
 use App\Services\SmtpSettingService;
 use App\Services\WebsiteSettingService;
+use Illuminate\Contracts\Mail\Factory as MailFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
+use Illuminate\Mail\SendQueuedMailable;
 use Illuminate\Mail\Events\MessageSending;
 use Illuminate\Mail\Events\MessageSent;
 use Illuminate\Queue\Events\JobProcessing;
@@ -92,6 +94,7 @@ class QueuedFormNotificationMailTest extends TestCase
         $lead = $this->createLead('contact');
 
         (new SendLeadSubmissionNotification($lead->id))->handle();
+        $this->processQueuedMailables();
 
         $this->assertSame(SmtpSettingService::MAILER, config('mail.default'));
         $this->assertSame('db-from@example.test', config('mail.from.address'));
@@ -128,6 +131,7 @@ class QueuedFormNotificationMailTest extends TestCase
 
         $lead = $this->createLead('contact');
         (new SendLeadSubmissionNotification($lead->id))->handle();
+        $this->processQueuedMailables();
 
         $this->assertSame(1, EmailLog::query()->count());
         $this->assertDatabaseHas('email_logs', [
@@ -159,7 +163,7 @@ class QueuedFormNotificationMailTest extends TestCase
         $this->assertSame('array', config('mail.default'));
         $this->assertSame('env-from@gmail.com', config('mail.from.address'));
 
-        Mail::assertSent(LeadReceivedMail::class, function (LeadReceivedMail $mail): bool {
+        Mail::assertQueued(LeadReceivedMail::class, function (LeadReceivedMail $mail): bool {
             return $mail->hasTo('form-admin@example.test');
         });
     }
@@ -186,7 +190,7 @@ class QueuedFormNotificationMailTest extends TestCase
 
         Mail::assertSent(EbookThankYouMail::class, fn (EbookThankYouMail $mail): bool => $mail->hasTo('jane@example.com'));
         Mail::assertSent(CaseStudyThankYouMail::class, fn (CaseStudyThankYouMail $mail): bool => $mail->hasTo('case@example.com'));
-        Mail::assertNotSent(LeadReceivedMail::class);
+        Mail::assertNotQueued(LeadReceivedMail::class);
     }
 
     public function test_one_queued_form_notification_creates_exactly_one_email_log(): void
@@ -200,6 +204,7 @@ class QueuedFormNotificationMailTest extends TestCase
 
         $lead = $this->createLead('contact');
         (new SendLeadSubmissionNotification($lead->id))->handle();
+        $this->processQueuedMailables();
 
         $this->assertSame(1, EmailLog::query()->count());
         $this->assertSame(EmailLog::STATUS_SENT, EmailLog::query()->value('status'));
@@ -250,8 +255,10 @@ class QueuedFormNotificationMailTest extends TestCase
 
         $lead = $this->createLead('contact');
 
+        (new SendLeadSubmissionNotification($lead->id))->handle();
+
         try {
-            (new SendLeadSubmissionNotification($lead->id))->handle();
+            $this->processQueuedMailables();
             $this->fail('The SMTP send should have failed.');
         } catch (RuntimeException $exception) {
             $this->assertSame('smtp connection refused', $exception->getMessage());
@@ -283,6 +290,21 @@ class QueuedFormNotificationMailTest extends TestCase
 
         $this->assertSame(2, EmailLog::query()->count());
         $this->assertSame(1, EmailLog::query()->where('subject', 'Please resend')->where('id', '!=', $original->id)->count());
+    }
+
+    private function processQueuedMailables(): void
+    {
+        foreach (Queue::pushed(SendQueuedMailable::class) as $job) {
+            $queued = $job instanceof SendQueuedMailable
+                ? $job
+                : ($job['job'] ?? null);
+
+            if (! $queued instanceof SendQueuedMailable) {
+                continue;
+            }
+
+            $queued->handle(app(MailFactory::class));
+        }
     }
 
     private function bindFakeSmtpTransport(?callable $assertSettings = null): void

@@ -4,6 +4,7 @@ namespace App\Livewire\Forms;
 
 use App\Jobs\SendEbookThankYouMail;
 use App\Livewire\Concerns\HasReCaptcha;
+use App\Livewire\Concerns\ProtectsFormSubmissions;
 use App\Livewire\Concerns\ProvidesOrganicLeadSource;
 use App\Models\Ebook;
 use App\Services\LeadService;
@@ -13,6 +14,7 @@ use Livewire\Component;
 class EbookDownloadForm extends Component
 {
     use HasReCaptcha;
+    use ProtectsFormSubmissions;
     use ProvidesOrganicLeadSource;
     public string $ebookSlug = '';
     public string $ebookTitle = '';
@@ -49,7 +51,21 @@ class EbookDownloadForm extends Component
 
     public function submit(LeadService $leadService): void
     {
+        $this->sanitizeFormInput();
+
+        if ($this->isAutomatedSpamSubmission()) {
+            $this->respondToAutomatedSpamSubmission();
+
+            return;
+        }
+
         $validated = $this->validate();
+
+        if ($this->rejectSubmissionRateLimit()) {
+            return;
+        }
+
+        $this->recordSubmissionRateLimitHit();
 
         $ebook = null;
 
@@ -91,13 +107,20 @@ class EbookDownloadForm extends Component
             }
         }
 
-        $this->reset(['name', 'email']);
+        $this->reset(['name', 'email', 'website']);
         $this->acceptedTerms = true;
         $this->formName = 'ebook_download';
         $this->pageUrl = url()->current();
         $this->resetReCaptcha();
         $this->submitted = true;
         $this->dispatch('form-success-revealed');
+    }
+
+    protected function sanitizeFormInput(): void
+    {
+        $this->name = $this->sanitizePublicFormString($this->name);
+        $this->email = strtolower($this->sanitizePublicFormString($this->email));
+        $this->sanitizeSpamProtectionFields();
     }
 
     public function render()

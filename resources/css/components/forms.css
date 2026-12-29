@@ -437,6 +437,135 @@
     line-height: 1;
 }
 
+.form-success--motion {
+    animation: form-success-reveal 0.55s ease-out both;
+}
+
+.form-success__check-svg {
+    display: block;
+    overflow: visible;
+}
+
+.form-success__check-circle {
+    stroke-dasharray: 144.5;
+    stroke-dashoffset: 0;
+}
+
+.form-success__check-mark {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+}
+
+.form-success__icon--motion .form-success__check-circle {
+    stroke-dashoffset: 144.5;
+    animation: form-success-draw-circle-loop 2.2s ease-in-out infinite;
+}
+
+.form-success__icon--motion .form-success__check-mark {
+    stroke-dashoffset: 1;
+    animation: form-success-draw-check-loop 2.2s ease-in-out infinite;
+}
+
+.form-success__icon--motion .form-success__check-svg {
+    transform-origin: center;
+    animation: form-success-check-pop-scale-loop 2.2s ease-in-out infinite;
+}
+
+@keyframes form-success-reveal {
+    0% {
+        transform: translateY(-0.35rem);
+        opacity: 0;
+    }
+
+    100% {
+        transform: translateY(0);
+        opacity: 1;
+    }
+}
+
+@keyframes form-success-draw-circle-loop {
+    0% {
+        stroke-dashoffset: 144.5;
+    }
+
+    30% {
+        stroke-dashoffset: 0;
+    }
+
+    66% {
+        stroke-dashoffset: 0;
+    }
+
+    76% {
+        stroke-dashoffset: 144.5;
+    }
+
+    100% {
+        stroke-dashoffset: 144.5;
+    }
+}
+
+@keyframes form-success-draw-check-loop {
+    0%,
+    28% {
+        stroke-dashoffset: 1;
+    }
+
+    50% {
+        stroke-dashoffset: 0;
+    }
+
+    66% {
+        stroke-dashoffset: 0;
+    }
+
+    76% {
+        stroke-dashoffset: 1;
+    }
+
+    100% {
+        stroke-dashoffset: 1;
+    }
+}
+
+@keyframes form-success-check-pop-scale-loop {
+    0%,
+    48% {
+        transform: scale(1);
+    }
+
+    54% {
+        transform: scale(1.14);
+    }
+
+    60%,
+    100% {
+        transform: scale(1);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .form-success--motion,
+    .form-success__icon--motion,
+    .form-success__icon--motion .form-success__check-svg,
+    .form-success__icon--motion .form-success__check-circle,
+    .form-success__icon--motion .form-success__check-mark {
+        animation: none;
+    }
+
+    .form-success__check-circle,
+    .form-success__check-mark {
+        stroke-dashoffset: 0;
+    }
+}
+
+.form-submit-loading {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+}
+
 .form-success__body {
     display: grid;
     gap: 0.2rem;

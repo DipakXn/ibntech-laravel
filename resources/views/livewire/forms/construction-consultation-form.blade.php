@@ -13,6 +13,7 @@
     <input type="hidden" wire:model="formName">
     <input type="hidden" wire:model="pageUrl">
     <x-forms.lead-source-hidden />
+    <x-forms.honeypot :id-prefix="$idPrefix" />
 
     <ol class="fccons-steps" data-step="{{ $step }}" aria-label="Form progress">
         <li class="{{ $step === 1 ? 'is-active' : 'is-complete' }}">
@@ -34,9 +35,7 @@
     @endif
 
     @if($submitted)
-        <x-forms.success-alert title="Message submitted">
-            Thank you. Your message has been submitted.
-        </x-forms.success-alert>
+        <x-forms.success-alert />
     @endif
 
     <div class="fccons-form__stages">
@@ -183,8 +182,7 @@
                     wire:loading.attr="disabled"
                     wire:target="submit"
                 >
-                    <span wire:loading.remove wire:target="submit">Book Your Appointment</span>
-                    <span wire:loading wire:target="submit">Sending...</span>
+                    <x-forms.submit-button-labels label="Book Your Appointment" />
                 </button>
             </div>
         </div>

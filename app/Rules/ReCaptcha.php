@@ -2,9 +2,9 @@
 
 namespace App\Rules;
 
+use App\Support\ReCaptcha\ReCaptchaSiteVerify;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
-use Illuminate\Support\Facades\Http;
 
 class ReCaptcha implements ValidationRule
 {
@@ -17,18 +17,13 @@ class ReCaptcha implements ValidationRule
     {
         if (empty($value)) {
             $fail('The reCAPTCHA verification is required.');
+
             return;
         }
 
-        $secret = config('services.recaptcha.secret_key');
+        $result = app(ReCaptchaSiteVerify::class)->verify(is_string($value) ? $value : (string) $value);
 
-        $response = Http::asForm()->post('https://www.google.com/recaptcha/api/siteverify', [
-            'secret' => $secret,
-            'response' => $value,
-            'remoteip' => request()->ip(),
-        ]);
-
-        if (!$response->successful() || !$response->json('success')) {
+        if (! $result->passed) {
             $fail('The reCAPTCHA verification failed. Please try again.');
         }
     }

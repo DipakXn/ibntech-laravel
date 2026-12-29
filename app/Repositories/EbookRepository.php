@@ -4,12 +4,15 @@ namespace App\Repositories;
 
 use App\Models\Ebook;
 use App\Pagination\PathPagePaginator;
+use App\Services\PublicContent\PublicContentCacheService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Cache;
 
 class EbookRepository
 {
+    public function __construct(private readonly PublicContentCacheService $cache) {}
+
     public function latestPublished(int $limit = 1): Collection
     {
         return Ebook::query()
@@ -37,7 +40,13 @@ class EbookRepository
 
     public function findPublishedBySlug(string $slug): ?Ebook
     {
-        return Cache::remember("ebook:{$slug}", now()->addMinutes(10), function () use ($slug) {
+        $key = $this->cache->keyFor(Ebook::class, $slug);
+
+        if ($key === null) {
+            return null;
+        }
+
+        return Cache::remember($key, now()->addMinutes(10), function () use ($slug) {
             return Ebook::query()
                 ->published()
                 ->with('seoMeta')

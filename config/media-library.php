@@ -6,6 +6,7 @@ use App\Models\CaseStudy;
 use App\Models\Ebook;
 use App\Models\Industry;
 use App\Models\LandingPage;
+use App\Models\MediaLibrary;
 use App\Models\Newsletter;
 use App\Models\Page;
 use App\Models\PressRelease;
@@ -37,8 +38,7 @@ return [
     'queue_conversions_after_database_commit' => env('QUEUE_CONVERSIONS_AFTER_DB_COMMIT', true),
 
     /*
-     * Be explicit about the model in this project because there is also a
-     * legacy App\Models\Media model in the codebase.
+     * Explicit Spatie media model (Filament and observers resolve this key).
      */
     'media_model' => Media::class,
 
@@ -116,6 +116,9 @@ return [
         WhitePaper::class => [
             'featured_image' => 'white-papers/featured/{YYYY}/{MM}',
             'content_blocks' => 'white-papers/blocks/{YYYY}/{MM}',
+        ],
+        MediaLibrary::class => [
+            'library' => 'media/library/{YYYY}/{MM}',
         ],
     ],
 

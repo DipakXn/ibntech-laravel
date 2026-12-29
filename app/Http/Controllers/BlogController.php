@@ -5,34 +5,33 @@ namespace App\Http\Controllers;
 use App\CmsPreview\CmsContentRenderer;
 use App\Models\Category;
 use App\Services\BlogService;
+use App\Services\ListingHubSeo;
 use App\Services\SeoService;
 use App\Support\BlogCategoryUrl;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 class BlogController extends Controller
 {
     public function __construct(
         protected BlogService $blogService,
         protected SeoService $seoService,
+        protected ListingHubSeo $listingHubSeo,
         protected CmsContentRenderer $renderer,
     ) {}
 
     public function index(Request $request): Response
     {
         $search = trim($request->string('q')->toString());
-        $blogs = $this->blogService->paginatePublished(search: $search ?: null);
+        $blogs = $search !== ''
+            ? $this->blogService->paginatePublished(search: $search)
+            : new LengthAwarePaginator([], 0, 9, 1, ['path' => $request->url()]);
         $categories = $this->blogService->parentCategoriesForIndex();
         $latestPosts = $this->blogService->latestPublished(6);
 
-        $this->seoService->setCurrent([
-            'meta_title' => 'Blog | '.config('app.name'),
-            'meta_description' => 'Explore expert insights, tips, and updates on accounting, finance, automation, and outsourcing from IBN Tech Blog.',
-            'og_title' => 'Blog',
-            'og_description' => 'Explore expert insights, tips, and updates on accounting, finance, automation, and outsourcing from IBN Tech Blog.',
-            'canonical_url' => route('blog.index'),
-        ]);
+        $this->listingHubSeo->apply('blog');
 
         return response()->view('blog.index', compact('blogs', 'categories', 'latestPosts', 'search'));
     }

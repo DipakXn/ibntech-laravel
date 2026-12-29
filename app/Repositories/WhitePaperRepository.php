@@ -4,12 +4,15 @@ namespace App\Repositories;
 
 use App\Models\WhitePaper;
 use App\Pagination\PathPagePaginator;
+use App\Services\PublicContent\PublicContentCacheService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Cache;
 
 class WhitePaperRepository
 {
+    public function __construct(private readonly PublicContentCacheService $cache) {}
+
     public function latestPublished(int $limit = 1): Collection
     {
         return WhitePaper::query()
@@ -37,7 +40,13 @@ class WhitePaperRepository
 
     public function findPublishedBySlug(string $slug): ?WhitePaper
     {
-        return Cache::remember("white-paper:{$slug}", now()->addMinutes(10), function () use ($slug) {
+        $key = $this->cache->keyFor(WhitePaper::class, $slug);
+
+        if ($key === null) {
+            return null;
+        }
+
+        return Cache::remember($key, now()->addMinutes(10), function () use ($slug) {
             return WhitePaper::query()
                 ->published()
                 ->with('seoMeta')

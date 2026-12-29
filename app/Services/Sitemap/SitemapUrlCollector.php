@@ -15,6 +15,7 @@ use App\Models\Page;
 use App\Models\PressRelease;
 use App\Models\WhitePaper;
 use App\Support\BlogCategoryUrl;
+use App\Support\ListingHubs\ListingHub;
 use App\Support\PathPageUrl;
 use App\Support\Sitemap\SitemapCustomUrls;
 use App\Support\Sitemap\SitemapEligibility;
@@ -137,6 +138,11 @@ class SitemapUrlCollector
                 }
             }
 
+            $hubSlug = ListingHub::slugForIndexRoute($routeName);
+            $hubPage = is_string($hubSlug)
+                ? Page::query()->published()->with('seoMeta')->where('slug', $hubSlug)->first()
+                : null;
+
             $loc = SitemapUrlNormalizer::cmsLoc(
                 $routeName === 'home'
                     ? url('/')
@@ -147,10 +153,14 @@ class SitemapUrlCollector
                 continue;
             }
 
+            if ($hubPage instanceof Page && ! SitemapEligibility::allows($hubPage, $loc)) {
+                continue;
+            }
+
             $entries[] = $this->settings->applyToggles(
                 new SitemapUrlEntry(
                     loc: $loc,
-                    lastmod: null,
+                    lastmod: $hubPage?->updated_at,
                     changefreq: $this->settings->typeChangefreq(SitemapType::Pages),
                     priority: $this->hubPriority($hub) ?? $this->settings->typePriority(SitemapType::Pages),
                 ),

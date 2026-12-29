@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Livewire\Forms\ContactForm;
 use App\Models\Page;
-use App\Models\SeoMeta;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -23,9 +22,7 @@ class FreeConsultationPageTest extends TestCase
             'status' => 'published',
         ]);
 
-        SeoMeta::query()->create([
-            'metable_type' => Page::class,
-            'metable_id' => $page->id,
+        $page->seoMeta()->create([
             'meta_title' => 'Free 30 Min Consultation | Outsourced Finance & Accounting Services',
             'meta_description' => 'Book a free 30-minute consultation with IBN Technologies. Cut operational costs with expert outsourced finance and accounting solutions.',
             'canonical_url' => 'https://www.ibntech.com/free-consultation/',

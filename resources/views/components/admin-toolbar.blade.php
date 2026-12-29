@@ -1,6 +1,7 @@
 @props(['toolbar'])
 
 <nav id="admin-toolbar" class="admin-toolbar" aria-label="Admin toolbar" data-admin-toolbar>
+    <div class="admin-toolbar__inner">
     <a class="admin-toolbar__mark" href="{{ $toolbar['siteUrl'] }}">IBN</a>
 
     <div class="admin-toolbar__primary">
@@ -23,12 +24,12 @@
             </div>
         @endif
 
-        @if ($toolbar['context'])
-            <a class="admin-toolbar__link admin-toolbar__context" href="{{ $toolbar['context']['url'] }}">
+        @foreach (($toolbar['contextActions'] ?? array_filter([$toolbar['context'] ?? null])) as $contextAction)
+            <a class="admin-toolbar__link admin-toolbar__context" href="{{ $contextAction['url'] }}">
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
-                {{ $toolbar['context']['label'] }}
+                {{ $contextAction['label'] }}
             </a>
-        @endif
+        @endforeach
 
         @if ($toolbar['controlItems'] !== [])
             <div class="admin-toolbar__menu admin-toolbar__control" data-admin-toolbar-menu>
@@ -45,7 +46,7 @@
         @endif
 
         @if ($toolbar['clearCacheUrl'])
-            <form class="admin-toolbar__clear-cache" method="POST" action="{{ $toolbar['clearCacheUrl'] }}">
+            <form class="admin-toolbar__clear-cache" method="POST" action="{{ $toolbar['clearCacheUrl'] }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from('Clear the application cache? '.\App\Filament\Pages\SystemMaintenance::APPLICATION_CACHE_CONFIRMATION) }})">
                 @csrf
                 <input type="hidden" name="return" value="{{ url()->current() }}">
                 <button type="submit" class="admin-toolbar__link">
@@ -56,7 +57,7 @@
         @endif
     </div>
 
-    @if ($toolbar['newItems'] !== [] || $toolbar['context'] || $toolbar['controlItems'] !== [])
+    @if ($toolbar['newItems'] !== [] || ($toolbar['contextActions'] ?? []) !== [] || $toolbar['context'] || $toolbar['controlItems'] !== [])
         <div class="admin-toolbar__menu admin-toolbar__overflow" data-admin-toolbar-menu>
             <button type="button" class="admin-toolbar__link" aria-expanded="false" aria-controls="admin-toolbar-menu">
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16v2H4V6zm0 5h16v2H4v-2zm0 5h16v2H4v-2z"/></svg>
@@ -66,9 +67,9 @@
                 @foreach ($toolbar['newItems'] as $item)
                     <a href="{{ $item['url'] }}">New {{ $item['label'] }}</a>
                 @endforeach
-                @if ($toolbar['context'])
-                    <a href="{{ $toolbar['context']['url'] }}">{{ $toolbar['context']['label'] }}</a>
-                @endif
+                @foreach (($toolbar['contextActions'] ?? array_filter([$toolbar['context'] ?? null])) as $contextAction)
+                    <a href="{{ $contextAction['url'] }}">{{ $contextAction['label'] }}</a>
+                @endforeach
                 @foreach ($toolbar['controlItems'] as $item)
                     <a href="{{ $item['url'] }}">{{ $item['label'] }}</a>
                 @endforeach
@@ -105,5 +106,6 @@
                 </form>
             </div>
         </div>
+    </div>
     </div>
 </nav>

@@ -2,11 +2,10 @@
     <input type="hidden" wire:model="formName">
     <input type="hidden" wire:model="pageUrl">
     <x-forms.lead-source-hidden />
+    <x-forms.honeypot id-prefix="lead" />
 
     @if($submitted)
-        <x-forms.success-alert title="Request received">
-            Thanks. We will contact you shortly.
-        </x-forms.success-alert>
+        <x-forms.success-alert />
     @endif
 
     <div>
@@ -27,5 +26,7 @@
 
     <x-forms.recaptcha />
 
-    <button type="submit" class="rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white" wire:loading.attr="disabled" wire:target="submit">Get Proposal</button>
+    <button type="submit" class="rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white" wire:loading.attr="disabled" wire:target="submit">
+        <x-forms.submit-button-labels label="Get Proposal" />
+    </button>
 </form>

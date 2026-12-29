@@ -38,6 +38,10 @@ return [
     'recaptcha' => [
         'site_key' => env('RECAPTCHA_SITE_KEY'),
         'secret_key' => env('RECAPTCHA_SECRET_KEY'),
+        'minimum_score' => env('RECAPTCHA_MIN_SCORE') !== null && env('RECAPTCHA_MIN_SCORE') !== ''
+            ? (float) env('RECAPTCHA_MIN_SCORE')
+            : null,
+        'expected_action' => filled(env('RECAPTCHA_EXPECTED_ACTION')) ? env('RECAPTCHA_EXPECTED_ACTION') : null,
     ],
 
 ];

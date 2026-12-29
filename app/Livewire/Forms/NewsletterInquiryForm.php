@@ -3,6 +3,7 @@
 namespace App\Livewire\Forms;
 
 use App\Livewire\Concerns\HasReCaptcha;
+use App\Livewire\Concerns\ProtectsFormSubmissions;
 use App\Livewire\Concerns\ProvidesOrganicLeadSource;
 use App\Services\LeadService;
 use Livewire\Component;
@@ -10,6 +11,7 @@ use Livewire\Component;
 class NewsletterInquiryForm extends Component
 {
     use HasReCaptcha;
+    use ProtectsFormSubmissions;
     use ProvidesOrganicLeadSource;
     public string $formName = 'newsletter_inquiry';
     public string $pageUrl = '';
@@ -45,7 +47,21 @@ class NewsletterInquiryForm extends Component
 
     public function submit(LeadService $leadService): void
     {
+        $this->sanitizeFormInput();
+
+        if ($this->isAutomatedSpamSubmission()) {
+            $this->respondToAutomatedSpamSubmission();
+
+            return;
+        }
+
         $validated = $this->validate();
+
+        if ($this->rejectSubmissionRateLimit()) {
+            return;
+        }
+
+        $this->recordSubmissionRateLimitHit();
 
         unset($validated['acceptedTerms']);
         unset($validated['recaptchaToken']);
@@ -56,13 +72,24 @@ class NewsletterInquiryForm extends Component
             'page_url' => $validated['pageUrl'],
         ], 'newsletter_inquiry');
 
-        $this->reset(['name', 'company', 'email', 'phone', 'industry', 'message']);
+        $this->reset(['name', 'company', 'email', 'phone', 'industry', 'message', 'website']);
         $this->acceptedTerms = true;
         $this->formName = 'newsletter_inquiry';
         $this->pageUrl = url()->current();
         $this->resetReCaptcha();
         $this->submitted = true;
         $this->dispatch('form-success-revealed');
+    }
+
+    protected function sanitizeFormInput(): void
+    {
+        $this->name = $this->sanitizePublicFormString($this->name);
+        $this->company = $this->company !== null ? $this->sanitizePublicFormString($this->company) : null;
+        $this->email = strtolower($this->sanitizePublicFormString($this->email));
+        $this->phone = $this->phone !== null ? $this->sanitizePublicFormString($this->phone) : null;
+        $this->industry = $this->sanitizePublicFormString($this->industry);
+        $this->message = $this->sanitizePublicFormString($this->message);
+        $this->sanitizeSpamProtectionFields();
     }
 
     public function render()

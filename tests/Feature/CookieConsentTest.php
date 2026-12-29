@@ -116,16 +116,19 @@ class CookieConsentTest extends TestCase
 
     public function test_consent_metrics_store_actions_only(): void
     {
-        $this->post('/cookie-consent', [
+        $this->postCookieConsent([
             'action' => 'accept_all',
             'visitor' => 'should-not-be-stored',
             'ip' => '203.0.113.10',
         ])->assertOk();
 
-        $this->post('/cookie-consent', ['action' => 'reject_all'])->assertOk();
-        $this->post('/cookie-consent', ['action' => 'custom'])->assertOk();
-        $this->post('/cookie-consent', ['action' => 'withdrawal'])->assertOk();
-        $this->postJson('/cookie-consent', ['action' => 'unknown'])->assertStatus(422);
+        $this->postCookieConsent(['action' => 'reject_all'])->assertOk();
+        $this->postCookieConsent(['action' => 'custom'])->assertOk();
+        $this->postCookieConsent(['action' => 'withdrawal'])->assertOk();
+        $this->postJson('/cookie-consent', [
+            'action' => 'unknown',
+            'token' => $this->metricsToken(),
+        ], $this->metricsHeaders())->assertStatus(422);
 
         $metric = CookieConsentMetric::query()->firstOrFail();
         $stored = json_encode($metric->getAttributes());
@@ -137,6 +140,45 @@ class CookieConsentTest extends TestCase
         $this->assertIsString($stored);
         $this->assertStringNotContainsString('should-not-be-stored', $stored);
         $this->assertStringNotContainsString('203.0.113.10', $stored);
+    }
+
+    public function test_consent_metrics_payload_includes_a_signed_token(): void
+    {
+        $this->createPage();
+
+        $this->get('/about-us/')
+            ->assertOk()
+            ->assertSee('"metricsToken":', false);
+    }
+
+    public function test_consent_metrics_rejects_cross_origin_requests(): void
+    {
+        $this->post('/cookie-consent', [
+            'action' => 'accept_all',
+            'token' => $this->metricsToken(),
+        ], ['Origin' => 'https://evil.example'])->assertForbidden();
+
+        $this->assertSame(0, CookieConsentMetric::query()->sum('accept_all_count'));
+    }
+
+    public function test_consent_metrics_rejects_invalid_tokens(): void
+    {
+        $this->post('/cookie-consent', [
+            'action' => 'accept_all',
+            'token' => 'not-valid',
+        ], $this->metricsHeaders())->assertForbidden();
+
+        $this->assertSame(0, CookieConsentMetric::query()->sum('accept_all_count'));
+    }
+
+    public function test_consent_metrics_rejects_requests_without_origin_or_referer(): void
+    {
+        $this->post('/cookie-consent', [
+            'action' => 'accept_all',
+            'token' => $this->metricsToken(),
+        ])->assertForbidden();
+
+        $this->assertSame(0, CookieConsentMetric::query()->sum('accept_all_count'));
     }
 
     public function test_the_cookie_policy_uses_confirmed_cookies_and_does_not_imply_consent(): void
@@ -273,5 +315,38 @@ class CookieConsentTest extends TestCase
             'functional' => false,
             'action' => $analytics ? 'custom' : 'reject_all',
         ], JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @param  array<string, string>  $headers
+     */
+    private function postCookieConsent(array $data, array $headers = []): \Illuminate\Testing\TestResponse
+    {
+        return $this->post('/cookie-consent', [
+            'token' => $this->metricsToken(),
+            ...$data,
+        ], [
+            ...$this->metricsHeaders(),
+            ...$headers,
+        ]);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function metricsHeaders(): array
+    {
+        return ['Origin' => 'http://localhost'];
+    }
+
+    private function metricsToken(): string
+    {
+        $token = app(CookieConsentRepository::class)->payload()['metricsToken'] ?? null;
+
+        $this->assertIsString($token);
+        $this->assertNotSame('', $token);
+
+        return $token;
     }
 }

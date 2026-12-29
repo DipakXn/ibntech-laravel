@@ -113,9 +113,13 @@ class QueueMonitorTest extends TestCase
             ->assertSee('App\\Jobs\\SendLeadSubmissionNotification')
             ->assertSee('RuntimeException: preview line')
             ->assertDontSee('STACK-TRACE-SECRET')
-            ->assertDontSee('Retry all')
-            ->assertDontSee('Flush')
-            ->assertDontSee('Purge');
+            ->assertDontSee('Purge')
+            ->assertSee('Restart workers')
+            ->assertSee('Retry all failed')
+            ->assertSee('Flush failed jobs')
+            ->assertSee('Clear pending jobs')
+            ->assertSee('Clear queue')
+            ->assertSee('Delete');
     }
 
     public function test_health_is_busy_when_the_monitored_queue_reaches_the_threshold(): void
@@ -245,8 +249,7 @@ class QueueMonitorTest extends TestCase
 
         Livewire::test(QueueMonitor::class)
             ->call('mountAction', 'retryFailedJob', ['uuid' => $retryUuid])
-            ->call('callMountedAction')
-            ->assertDontSee('Retry all');
+            ->call('callMountedAction');
 
         $this->assertFalse(DB::table('failed_jobs')->where('uuid', $retryUuid)->exists());
         $this->assertTrue(DB::table('failed_jobs')->where('uuid', $keepUuid)->exists());
@@ -294,6 +297,106 @@ class QueueMonitorTest extends TestCase
             ->call('callMountedAction')
             ->assertDontSee('Connection refused: mysql secret-host')
             ->assertDontSee('secret-host');
+    }
+
+    public function test_forget_delete_and_flush_only_affect_failed_jobs(): void
+    {
+        $admin = User::factory()->create([
+            'role' => User::ROLE_ADMINISTRATOR,
+        ]);
+
+        $deleteUuid = (string) Str::uuid();
+        $flushUuid = (string) Str::uuid();
+        $this->insertFailedJob($deleteUuid, queue: 'default');
+        $this->insertFailedJob($flushUuid, queue: 'media');
+        $this->insertJob('default');
+
+        $this->actingAs($admin);
+
+        Livewire::test(QueueMonitor::class)
+            ->call('mountAction', 'forgetFailedJob', ['uuid' => $deleteUuid])
+            ->call('callMountedAction');
+
+        $this->assertFalse(DB::table('failed_jobs')->where('uuid', $deleteUuid)->exists());
+        $this->assertTrue(DB::table('failed_jobs')->where('uuid', $flushUuid)->exists());
+        $this->assertSame(1, DB::table('jobs')->where('queue', 'default')->count());
+
+        Livewire::test(QueueMonitor::class)
+            ->call('mountAction', 'flushFailedJobs')
+            ->call('callMountedAction');
+
+        $this->assertSame(0, DB::table('failed_jobs')->count());
+        $this->assertSame(1, DB::table('jobs')->where('queue', 'default')->count());
+    }
+
+    public function test_clear_queue_removes_jobs_only_from_the_target_queue(): void
+    {
+        $admin = User::factory()->create([
+            'role' => User::ROLE_ADMINISTRATOR,
+        ]);
+
+        $this->insertJob('default');
+        $this->insertJob('default');
+        $this->insertJob('media');
+
+        $this->actingAs($admin);
+
+        Livewire::test(QueueMonitor::class)
+            ->call('mountAction', 'clearQueue', ['queue' => 'default'])
+            ->call('callMountedAction');
+
+        $this->assertSame(0, DB::table('jobs')->where('queue', 'default')->count());
+        $this->assertSame(1, DB::table('jobs')->where('queue', 'media')->count());
+    }
+
+    public function test_restart_workers_sets_the_restart_signal(): void
+    {
+        $admin = User::factory()->create([
+            'role' => User::ROLE_ADMINISTRATOR,
+        ]);
+
+        $this->actingAs($admin);
+
+        Livewire::test(QueueMonitor::class)
+            ->callAction('restartQueueWorkers');
+
+        $this->assertNotNull(cache()->get('illuminate:queue:restart'));
+    }
+
+    public function test_retry_all_failed_requeues_every_failed_job(): void
+    {
+        $admin = User::factory()->create([
+            'role' => User::ROLE_ADMINISTRATOR,
+        ]);
+
+        $this->insertFailedJob((string) Str::uuid(), queue: 'default');
+        $this->insertFailedJob((string) Str::uuid(), queue: 'media');
+
+        $this->actingAs($admin);
+
+        Livewire::test(QueueMonitor::class)
+            ->callAction('retryAllFailedJobs');
+
+        $this->assertSame(0, DB::table('failed_jobs')->count());
+        $this->assertSame(2, DB::table('jobs')->count());
+    }
+
+    public function test_clear_pending_jobs_empties_every_queue_lane(): void
+    {
+        $admin = User::factory()->create([
+            'role' => User::ROLE_ADMINISTRATOR,
+        ]);
+
+        $this->insertJob('default');
+        $this->insertJob('media');
+        $this->insertJob('media');
+
+        $this->actingAs($admin);
+
+        Livewire::test(QueueMonitor::class)
+            ->callAction('clearPendingJobs');
+
+        $this->assertSame(0, DB::table('jobs')->count());
     }
 
     /**

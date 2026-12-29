@@ -4,6 +4,7 @@ namespace App\Livewire\Forms;
 
 use App\Livewire\Concerns\CapturesFormSubmissionPageUrl;
 use App\Livewire\Concerns\HasReCaptcha;
+use App\Livewire\Concerns\ProtectsFormSubmissions;
 use App\Livewire\Concerns\ProvidesOrganicLeadSource;
 use App\Services\LeadService;
 use App\Support\PathPageUrl;
@@ -15,6 +16,7 @@ class ContactForm extends Component
 {
     use CapturesFormSubmissionPageUrl;
     use HasReCaptcha;
+    use ProtectsFormSubmissions;
     use ProvidesOrganicLeadSource;
 
     public string $formName = 'contact';
@@ -151,9 +153,23 @@ class ContactForm extends Component
         $this->submitError = null;
 
         try {
+            $this->sanitizeFormInput();
+
+            if ($this->isAutomatedSpamSubmission()) {
+                $this->respondToAutomatedSpamSubmission();
+
+                return;
+            }
+
             $this->syncFormSubmissionPageUrl();
 
             $validated = $this->validate();
+
+            if ($this->rejectSubmissionRateLimit()) {
+                return;
+            }
+
+            $this->recordSubmissionRateLimitHit();
 
             unset($validated['acceptedTerms'], $validated['recaptchaToken']);
 
@@ -187,7 +203,7 @@ class ContactForm extends Component
                 return;
             }
 
-            $this->reset(['name', 'email', 'phone', 'company', 'service', 'message']);
+            $this->reset(['name', 'email', 'phone', 'company', 'service', 'message', 'website']);
             $this->acceptedTerms = true;
             $this->syncFormSubmissionPageUrl();
             $this->resetReCaptcha();
@@ -200,6 +216,17 @@ class ContactForm extends Component
             report($exception);
             $this->submitError = 'Something went wrong while sending your message. Please try again.';
         }
+    }
+
+    protected function sanitizeFormInput(): void
+    {
+        $this->name = $this->sanitizePublicFormString($this->name);
+        $this->email = strtolower($this->sanitizePublicFormString($this->email));
+        $this->phone = $this->phone !== null ? $this->sanitizePublicFormString($this->phone) : null;
+        $this->company = $this->company !== null ? $this->sanitizePublicFormString($this->company) : null;
+        $this->service = $this->service !== null ? $this->sanitizePublicFormString($this->service) : null;
+        $this->message = $this->sanitizePublicFormString($this->message);
+        $this->sanitizeSpamProtectionFields();
     }
 
     public function render()

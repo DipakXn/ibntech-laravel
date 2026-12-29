@@ -140,11 +140,8 @@ class LandingPageSeeder extends Seeder
             );
 
             if (! empty($landingPageData['seo'])) {
-                SeoMeta::query()->updateOrCreate(
-                    [
-                        'metable_type' => LandingPage::class,
-                        'metable_id' => $landingPage->id,
-                    ],
+                $landingPage->seoMeta()->updateOrCreate(
+                    [],
                     [
                         'meta_title' => $landingPageData['seo']['meta_title'],
                         'meta_description' => $landingPageData['seo']['meta_description'],

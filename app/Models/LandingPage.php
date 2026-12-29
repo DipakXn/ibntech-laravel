@@ -8,7 +8,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
-use Illuminate\Support\Facades\Cache;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 
@@ -34,21 +33,6 @@ class LandingPage extends Model implements HasMedia
         ];
     }
 
-    protected static function booted(): void
-    {
-        static::saved(function (self $page): void {
-            Cache::forget("landing-page:{$page->slug}");
-
-            if ($page->wasChanged('slug')) {
-                Cache::forget('landing-page:'.$page->getOriginal('slug'));
-            }
-        });
-
-        static::deleted(function (self $page): void {
-            Cache::forget("landing-page:{$page->slug}");
-        });
-    }
-
     public function seoMeta(): MorphOne
     {
         return $this->morphOne(SeoMeta::class, 'metable');
@@ -64,6 +48,15 @@ class LandingPage extends Model implements HasMedia
         return $query
             ->where('slug', '!=', 'thank-you')
             ->where('slug', 'not like', '%-thank-you');
+    }
+
+    public function scopeThankYouPages(Builder $query): Builder
+    {
+        return $query->where(function (Builder $query): void {
+            $query
+                ->where('slug', 'thank-you')
+                ->orWhere('slug', 'like', '%-thank-you');
+        });
     }
 
     public function registerMediaCollections(): void
@@ -99,6 +92,23 @@ class LandingPage extends Model implements HasMedia
     public function publicUrl(): string
     {
         return url('/lp/'.$this->slug.'/');
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function thankYouSelectOptions(?int $exceptId = null): array
+    {
+        return static::query()
+            ->published()
+            ->thankYouPages()
+            ->when($exceptId !== null, fn (Builder $query) => $query->whereKeyNot($exceptId))
+            ->orderBy('title')
+            ->get()
+            ->mapWithKeys(fn (self $page): array => [
+                $page->slug => $page->title.' (/lp/'.$page->slug.'/)',
+            ])
+            ->all();
     }
 
     public function publishedThankYouUrl(): ?string

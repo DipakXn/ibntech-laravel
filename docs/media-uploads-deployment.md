@@ -157,6 +157,60 @@ MEDIA_DISK=s3
 
 ---
 
+## Uploads directory security (Apache)
+
+Media is served directly from the web root (`/uploads/...`). Filament validates extensions and file content in PHP, but Apache can still execute a `.php` file if one is placed under `uploads/` (compromise, manual drop, or backup restore). Add **defense in depth** with an `uploads/.htaccess` that denies script execution.
+
+| Environment | Install path |
+|---|---|
+| Local | `{project}/public/uploads/.htaccess` (tracked in Git) |
+| Staging | `/home/devtech/public_html/uploads/.htaccess` |
+| Production | `/home/ibntech/public_html/uploads/.htaccess` |
+
+**Deploy does not copy** files into `public_html/uploads/` or `public/uploads/` media files. Copy the canonical template manually on each server:
+
+```bash
+# After reviewing docs/examples/uploads.htaccess
+cp docs/examples/uploads.htaccess /home/devtech/public_html/uploads/.htaccess   # staging
+chmod 644 /home/devtech/public_html/uploads/.htaccess
+```
+
+Use the production account path on production. Do not sync staging’s `public_html/.htaccess` or `uploads/.htaccess` onto production.
+
+### If `uploads/.htaccess` is ignored
+
+Append a deny rule to that environment’s **server-only** `public_html/.htaccess` (see `docs/DEPLOYMENT-GitHub-GUIDE.md`). Example:
+
+```apache
+RewriteEngine On
+RewriteRule ^uploads/.+\.(?i:php[0-9]?|phtml|phar|cgi|pl|py|jsp|asp|aspx|shtml)$ - [F,L]
+```
+
+Place it before rules that send missing files to `index.php`.
+
+### Verification (staging first, then production)
+
+1. Create a synthetic test file on the server (not via the CMS):
+
+   ```bash
+   echo '<?php echo "EXECUTED"; ?>' > /home/devtech/public_html/uploads/_security-test-php.php
+   ```
+
+2. Expect **403** (or non-executing response), not `EXECUTED`:
+
+   ```bash
+   curl -sS -o /dev/null -w "%{http_code}\n" "https://dev.ibntech.com/uploads/_security-test-php.php"
+   curl -sS "https://dev.ibntech.com/uploads/_security-test-php.php" | head -c 20
+   ```
+
+3. Remove the test file: `rm /home/devtech/public_html/uploads/_security-test-php.php`
+
+4. Confirm a real image still returns **200** and the correct `Content-Type`, and Filament upload/preview still works.
+
+5. Optional: `curl -sS -I "https://dev.ibntech.com/uploads/.../file.webp" | grep -i x-content-type-options` should show `nosniff`.
+
+---
+
 ## Checklist
 
 - [ ] `MEDIA_DISK`, `MEDIA_ROOT`, `MEDIA_URL` set per environment
@@ -166,3 +220,4 @@ MEDIA_DISK=s3
 - [ ] Media URLs load as `/uploads/...` without Laravel routing
 - [ ] Queue worker handles conversion jobs
 - [ ] Optional `/storage` → `/uploads` rewrite enabled during transition
+- [ ] `uploads/.htaccess` installed on staging and production (manual); verification curl tests passed

@@ -203,11 +203,11 @@ class SmtpSettingsTest extends TestCase
             SendLeadSubmissionNotification::class,
             fn (SendLeadSubmissionNotification $job): bool => $job->submissionId === $lead->id && $job->recipient === null,
         );
-        Mail::assertNothingSent();
+        Mail::assertNothingQueued();
 
         (new SendLeadSubmissionNotification($lead->id))->handle();
 
-        Mail::assertSent(LeadReceivedMail::class, function (LeadReceivedMail $mail): bool {
+        Mail::assertQueued(LeadReceivedMail::class, function (LeadReceivedMail $mail): bool {
             return $mail->hasTo('db-leads@example.test');
         });
     }

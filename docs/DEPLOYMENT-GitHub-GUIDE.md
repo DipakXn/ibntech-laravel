@@ -8,7 +8,7 @@ Repository facts below were read from this project on 7 October 2026. Anything t
 
 Related documents:
 
-- `deploy.sh` and `.cpanel.yml` — the deploy that cPanel runs. Both are in the repository root
+- `deploy.sh`, `deploy-lib.sh`, `migrate.sh`, and `.cpanel.yml` — cPanel runs only `deploy.sh` from `.cpanel.yml`. `migrate.sh` is a separate, flag-approved migration step
 - `deploy-config.sh.example` — committed template for the server-only config
 - `docs/PRODUCTION_DEPLOYMENT.md` — cPanel requirements, cron, and the same directory layout
 - `docs/media-uploads-deployment.md` — media disk paths for local, staging, and production
@@ -453,6 +453,15 @@ The script is `deploy.sh` in the repository root. It stays identical on both bra
 
    `vendor/` is not in Git. The Linux `composer install` is the only copy that runs. Do not skip Composer.
 
+   Immediately after install:
+
+   ```bash
+   "$PHP_BIN" artisan package:discover --ansi
+   "$PHP_BIN" "$COMPOSER_BIN" validate --no-check-publish --no-interaction
+   ```
+
+   `package:discover` replaces the part of `post-autoload-dump` that Composer skipped. The script runs `package:discover` again after `optimize:clear`, because that step deletes `bootstrap/cache/packages.php`.
+
 10. **Publish web files** ([section 10](#10-frontend-assets) and [section 11](#11-uploads)).
 11. **Leave server-only files untouched.** Never copy, overwrite, delete, or sync `.env`, `.env.*`, `public/.htaccess`, `storage/`, `public/uploads/`, `public/hot`, `public/robots.txt`, or `bootstrap/cache/*.php`. See [Permanent deployment rules](#permanent-deployment-rules).
 12. **Remove Windows runtime cache and rebuild it on Linux** ([Commands the deploy must run on Linux](#commands-the-deploy-must-run-on-linux)).
@@ -460,7 +469,8 @@ The script is `deploy.sh` in the repository root. It stays identical on both bra
 14. **On failure, roll back** the code and public files from the backup taken in step 6, then leave maintenance mode ([Rollback](#22-rollback)).
 15. **Do not** run `php artisan migrate`.
 16. **Do not** run destructive database commands.
-17. **Check protected paths** still exist: `{APP_DIR}/.env`, `{APP_DIR}/storage`, `{APP_DIR}/storage/app`, `{APP_DIR}/storage/logs`, `{PUBLIC_DIR}/uploads`, and `{PUBLIC_DIR}/.htaccess`. A missing path exits 1. The `EXIT` trap then restores the release archive and runs `artisan up`. An empty `uploads/` directory is a warning, not a failure.
+17. **Verify deployment artifacts and protected paths:** `php artisan --version` must succeed; `bootstrap/cache/packages.php` must exist; if `bootstrap/cache/config.php` exists it must not contain Windows paths (`C:\` or `C:/`). Check `{APP_DIR}/.env`, `{APP_DIR}/storage`, `{APP_DIR}/storage/app`, `{APP_DIR}/storage/logs`, `{PUBLIC_DIR}/uploads`, and `{PUBLIC_DIR}/.htaccess`. A missing required path exits 1. The `EXIT` trap then restores the release archive and runs `artisan up`. A missing `{PUBLIC_DIR}/build/manifest.json` or an empty `uploads/` directory is a warning, not a failure.
+18. **Prune old release backups** when `BACKUP_RETENTION` is set in `deploy-config.sh` (newest archives kept).
 
 ### Exclusions while copying into `APP_DIR`
 
@@ -599,6 +609,7 @@ cd /home/devtech/ibntech-core
 # production: cd /home/ibntech/ibntech-core
 
 "$PHP_BIN" artisan optimize:clear
+"$PHP_BIN" artisan package:discover --ansi
 "$PHP_BIN" artisan filament:upgrade
 "$PHP_BIN" artisan cms:optimize
 "$PHP_BIN" artisan filament:optimize
@@ -767,6 +778,8 @@ Use `.env.example` as the key list. Set values on the server. Do not copy this t
 | `APP_URL` | `https://dev.ibntech.com` | `https://ibntech.com` |
 | `APP_KEY` | already on that server | already on that server; not shared |
 | `DB_*` | staging database | production database |
+| `SESSION_ENCRYPT` | `true` | `true` |
+| `SESSION_SECURE_COOKIE` | `true` | `true` |
 | `SESSION_DOMAIN` | `dev.ibntech.com` | `ibntech.com` |
 | `MEDIA_ROOT` | `/home/devtech/public_html/uploads` | `/home/ibntech/public_html/uploads` |
 | `MEDIA_URL` | `/uploads` | `/uploads` |
@@ -776,6 +789,8 @@ Use `.env.example` as the key list. Set values on the server. Do not copy this t
 | `RECAPTCHA_SITE_KEY` / `RECAPTCHA_SECRET_KEY` | keys registered for `dev.ibntech.com` | keys registered for `ibntech.com` |
 
 `CACHE_STORE=database`, `SESSION_DRIVER=database`, and `QUEUE_CONNECTION=database` match the application defaults. Changing them requires the matching tables or services and a Linux `cms:optimize` afterward.
+
+For `SESSION_ENCRYPT` and `SESSION_SECURE_COOKIE` on HTTPS servers, and why local HTTP must leave secure cookies off, see [PRODUCTION_DEPLOYMENT.md §3 — Session security](PRODUCTION_DEPLOYMENT.md#session-security-local-vs-https-servers).
 
 After any `.env` edit:
 
@@ -897,6 +912,8 @@ Database backups are not part of the code deploy. Take one before a manual migra
 
 ## 17. Maintenance mode
 
+### Deploy maintenance (`php artisan down` / `up`)
+
 `APP_MAINTENANCE_DRIVER=file` writes `storage/framework/maintenance.php` inside the core. `public_html/index.php` includes that file when it exists, so visitors see the maintenance page even though the document root is separate from the core.
 
 The deploy enables maintenance mode only after the pre-flight checks and the backup, and only against the current `APP_DIR`:
@@ -917,6 +934,14 @@ The `EXIT` trap always attempts:
 If a deploy is cancelled and the trap does not run, bring the site back manually with that command. Confirm `storage/framework/maintenance.php` is gone afterward.
 
 A secret bypass is optional and lives in `MAINTENANCE_SECRET` on that server. Do not reuse one secret across staging and production if it has been shared.
+
+### CMS maintenance (Filament **Maintenance Mode**)
+
+Editors can take the **public** site offline from **Administration → Maintenance Mode** without running Artisan. That flag lives in `website_settings.maintenance_enabled` (and a random `maintenance_bypass_secret` while enabled). Public `web` routes return the CMS maintenance Blade view (503) unless the visitor is a signed-in administrator, holds a valid `laravel_maintenance` cookie, or uses the emergency bypass URL shown in the panel when maintenance is enabled. Bypass cookies expire one hour after they are issued, and the bypass secret is cleared when maintenance is disabled so old URLs and cookies no longer work.
+
+This path does **not** create `storage/framework/maintenance.php`. It can run at the same time as deploy maintenance in theory; avoid mixing both unless intentional. After a deploy, confirm `php artisan up` cleared file maintenance and disable CMS maintenance in the panel if it was left on for content work.
+
+Operator documentation: in-panel **User Guide → Queues, logs, and maintenance → Maintenance Mode**.
 
 ---
 
@@ -992,49 +1017,104 @@ Also confirm:
 
 Code deployment is not a database migration.
 
-The deploy script must not execute `php artisan migrate`. Run migrations only when the release contains new files under `database/migrations/`, and only after the code deploy for that environment has succeeded and the site is up.
+`deploy.sh` and `.cpanel.yml` must never execute `php artisan migrate`. Run migrations only when the release contains new files under `database/migrations/`, and only after the code deploy for that environment has succeeded and the site is up.
 
-Order:
+### Order (every release that adds migrations)
 
-1. Deploy the code.
-2. Verify the deployment.
-3. Back up that environment's database.
-4. Check migration status.
-5. Run the migration manually against that environment.
-6. Verify the application again.
+1. Deploy the code (cPanel **Deploy HEAD** → `deploy.sh`).
+2. Verify the deployment ([Post-deployment checks](#20-post-deployment-checks)).
+3. Back up that environment's database (cPanel backup or dump). Code deploy does not back up the database.
+4. Check migration status (cron or SSH — below).
+5. Run `migrate --force` for **that environment only**.
+6. Verify the application again. Rebuild caches if needed (see end of this section).
+7. **Disable or delete** a one-time migration cron so it does not keep running on a schedule.
 
-On shared hosting without SSH, the cron-job method in [Appendix A.8](#a8--site-returned-http-500-after-deploy-missing-database-table) is the most reliable way to run migrations. Always delete the cron job after the migration log shows success.
+Migrate **staging first**, verify, then migrate **production**. Do not point staging commands at `/home/ibntech/ibntech-core` or production commands at `/home/devtech/ibntech-core`.
 
-Staging:
+### Method A — cPanel Cron Job (typical; no SSH)
 
-```bash
-cd /home/devtech/ibntech-core
-# PHP_BIN is TO VERIFY ON SERVER
-"$PHP_BIN" artisan migrate:status
-"$PHP_BIN" artisan migrate --force
-```
+Run Artisan from the Laravel core (`APP_DIR`), not from the Git clone. Use the same PHP binary as `PHP_BIN` in `deploy-config.sh` (on these hosts that is usually `/usr/local/bin/ea-php84`).
 
-Production, only after the staging migration has been verified:
+**Always include `--force`.** Cron is non-interactive. Without `--force`, `APP_ENV=production` or `staging` may refuse to migrate.
+
+**Staging** — add a **one-time** cron job (for example **Once Per Minute**), then **delete it** after `laravel-migration.log` shows success:
 
 ```bash
-cd /home/ibntech/ibntech-core
-"$PHP_BIN" artisan migrate:status
-"$PHP_BIN" artisan migrate --force
+cd /home/devtech/ibntech-core && /usr/local/bin/ea-php84 artisan migrate:status >> /home/devtech/laravel-migration.log 2>&1 && /usr/local/bin/ea-php84 artisan migrate --force >> /home/devtech/laravel-migration.log 2>&1
 ```
 
-`--force` is required because `APP_ENV` is not `local`. It is not permission to rebuild the database.
+Minimal variant (migrate only, after you have already checked status elsewhere):
 
-Run the status command first and read the pending list. It must match the migrations that were in the release. If it shows unexpected pending migrations, stop.
+```bash
+cd /home/devtech/ibntech-core && /usr/local/bin/ea-php84 artisan migrate --force >> /home/devtech/laravel-migration.log 2>&1
+```
 
-Do not run destructive database commands. Do not point the staging command at the production core, or the production command at the staging core.
+**Production** — only after staging migration is verified and production database is backed up. Same pattern, production account paths:
+
+```bash
+cd /home/ibntech/ibntech-core && /usr/local/bin/ea-php84 artisan migrate:status >> /home/ibntech/laravel-migration.log 2>&1 && /usr/local/bin/ea-php84 artisan migrate --force >> /home/ibntech/laravel-migration.log 2>&1
+```
+
+```bash
+cd /home/ibntech/ibntech-core && /usr/local/bin/ea-php84 artisan migrate --force >> /home/ibntech/laravel-migration.log 2>&1
+```
+
+| Rule | Why |
+|------|-----|
+| Run from `ibntech-core` | That directory holds `artisan` and `.env` for the live app |
+| Use `--force` | Required for non-`local` `APP_ENV` in cron/CI |
+| One-time cron | A job left on `* * * * *` runs migrate every minute — disable it after success |
+| Read the log | Confirm `Nothing to migrate` or that expected migrations ran |
+| Not in `.cpanel.yml` | Migrations are a deliberate post-deploy step |
+
+Optional: log under `deploy-logs/` instead (for example `migrate-staging.log`) if you prefer one directory for deploy and migrate output.
+
+See [Appendix A.8](#a8--site-returned-http-500-after-deploy-missing-database-table) when the site returns HTTP 500 after deploy because tables are missing.
+
+### Method B — SSH: `migrate.sh` (Git clone)
+
+When SSH is available, run from the repository clone (same folder as `deploy.sh`). Not in `.cpanel.yml`. Without `--approve` the script refuses. Production requires `--approve --production`.
+
+**Staging:**
+
+```bash
+cd /home/devtech/repositories/ibntech-laravel
+/bin/bash ./migrate.sh --approve
+```
+
+**Production** (after staging is verified):
+
+```bash
+cd /home/ibntech/repositories/ibntech-laravel   # TO VERIFY ON SERVER
+/bin/bash ./migrate.sh --approve --production
+```
+
+`migrate.sh` runs `migrate:status`, `migrate --force`, and `optimize:clear` + `cms:optimize`. Logs to `deploy-logs/migrate-*.log`.
+
+### Method C — SSH or cPanel Terminal (manual Artisan)
+
+```bash
+cd /home/devtech/ibntech-core   # production: /home/ibntech/ibntech-core
+/usr/local/bin/ea-php84 artisan migrate:status
+/usr/local/bin/ea-php84 artisan migrate --force
+```
+
+Replace the PHP path with `PHP_BIN` from that account's `deploy-config.sh` if it differs.
+
+### Safety
+
+`--force` skips the confirmation prompt only. It is **not** permission to run `migrate:fresh`, `migrate:refresh`, `migrate:reset`, or `db:wipe`.
+
+Read `migrate:status` before applying. Pending migrations must match the release. Unexpected pending migrations → stop and investigate.
 
 `php artisan db:seed --force` is a first-install action. Do not run it on a database that already has CMS content.
 
-After migrating, rebuild caches if the migration changed configuration assumptions:
+### After migrating (when not using `migrate.sh`)
 
 ```bash
-"$PHP_BIN" artisan optimize:clear
-"$PHP_BIN" artisan cms:optimize
+cd /home/devtech/ibntech-core   # production: /home/ibntech/ibntech-core
+/usr/local/bin/ea-php84 artisan optimize:clear
+/usr/local/bin/ea-php84 artisan cms:optimize
 ```
 
 ---
@@ -1244,7 +1324,7 @@ Expected behaviour is a lock refusal. Wait for the first log to finish. Do not d
 - [ ] `/home/ibntech/ibntech-core/.env` is still present and was not replaced.
 - [ ] `/home/ibntech/public_html/.htaccess` is still the production file and was not replaced.
 - [ ] Verification passed on `https://ibntech.com`.
-- [ ] Production migrations, if any, were a separate manual step after a production database backup.
+- [ ] Production migrations, if any, were a separate step after production DB backup (one-time cron with `migrate --force` to `laravel-migration.log`, or `migrate.sh --approve --production`; cron removed after success).
 
 ---
 
@@ -1429,26 +1509,27 @@ The exception came from `App\Services\Analytics\ExcludedIpMatcher::rules()`, cal
 
 **Way 1 — cPanel Cron Job (one-time)**
 
-Used on staging. No SSH and no route change. The job runs once and writes a log. Delete it as soon as that log shows the migration output.
+Standard fix when SSH is not used. Run from `APP_DIR` (`ibntech-core`). Full procedure: [Database migrations](#21-database-migrations) (Method A).
 
-In cPanel → Cron Jobs → Add New Cron Job:
+In cPanel → **Cron Jobs** → add a job with **Once Per Minute** only until the log shows success, then **delete the cron**.
 
-- Common Settings: `Once Per Minute (* * * * *)`. Delete the cron as soon as it has run.
-- Command (staging, PHP 8.4 EasyApache):
-
-```bash
-/usr/local/bin/ea-php84 /home/devtech/ibntech-core/artisan migrate --force >> /home/devtech/deploy-logs/migrate-staging.log 2>&1
-```
-
-- Command (production, same host layout, different account):
+**Staging:**
 
 ```bash
-/usr/local/bin/ea-php84 /home/ibntech/ibntech-core/artisan migrate --force >> /home/ibntech/deploy-logs/migrate-production.log 2>&1
+cd /home/devtech/ibntech-core && /usr/local/bin/ea-php84 artisan migrate:status >> /home/devtech/laravel-migration.log 2>&1 && /usr/local/bin/ea-php84 artisan migrate --force >> /home/devtech/laravel-migration.log 2>&1
 ```
 
-If `deploy-config.sh` records a different `PHP_BIN`, use that path instead of `/usr/local/bin/ea-php84`.
+**Production:**
 
-Do not leave the cron in place. A leftover job runs migrations every minute.
+```bash
+cd /home/ibntech/ibntech-core && /usr/local/bin/ea-php84 artisan migrate:status >> /home/ibntech/laravel-migration.log 2>&1 && /usr/local/bin/ea-php84 artisan migrate --force >> /home/ibntech/laravel-migration.log 2>&1
+```
+
+If `deploy-config.sh` records a different `PHP_BIN`, use that path instead of `/usr/local/bin/ea-php84`. Do **not** use `artisan migrate` without `--force` in cron.
+
+Do not leave the cron on a recurring schedule after migrations succeed. A leftover `* * * * *` job runs migrate every minute.
+
+Alternative log path: `>> /home/devtech/deploy-logs/migrate-staging.log 2>&1` (and the matching production path under `/home/ibntech/`).
 
 **Way 2 — Temporary secret web route**
 

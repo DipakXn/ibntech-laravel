@@ -1,5 +1,6 @@
 import './bootstrap';
 import './cookie-consent';
+import { initSiteSearch } from './site-search';
 import './smooth-scroll-to-section';
 import intlTelInput from 'intl-tel-input';
 
@@ -260,6 +261,8 @@ const initSiteNavbar = () => {
             return;
         }
 
+        document.dispatchEvent(new CustomEvent('site-nav:closed'));
+
         navbarNav.setAttribute('inert', '');
 
         if (!isDesktop()) {
@@ -477,6 +480,10 @@ const initSiteNavbar = () => {
         }
 
         if (!isDesktop() && header.classList.contains('is-open')) {
+            if (navbarNav.classList.contains('is-searching')) {
+                return;
+            }
+
             setMobileOpen(false);
             navbarToggler.focus();
             return;
@@ -499,7 +506,7 @@ const initSiteNavbar = () => {
             return;
         }
 
-        const focusable = [...header.querySelectorAll('a[href], button, [tabindex="0"]')].filter((node) => {
+        const focusable = [...header.querySelectorAll('a[href], button, input:not([type="hidden"]), textarea, select, [tabindex="0"]')].filter((node) => {
             if (node.hidden || node.closest('[inert]') || node.getAttribute('aria-hidden') === 'true') {
                 return false;
             }
@@ -904,12 +911,28 @@ const getScrollableParent = (element) => {
     return null;
 };
 
+window.playFormSuccessMotion = (element) => {
+    if (!(element instanceof HTMLElement)) {
+        return;
+    }
+
+    const icon = element.querySelector('.form-success__icon');
+
+    element.classList.remove('form-success--motion');
+    icon?.classList.remove('form-success__icon--motion');
+    void element.offsetWidth;
+    element.classList.add('form-success--motion');
+    icon?.classList.add('form-success__icon--motion');
+};
+
 window.revealFormSuccess = (element) => {
     if (!(element instanceof HTMLElement)) {
         return;
     }
 
     const reveal = () => {
+        window.playFormSuccessMotion?.(element);
+
         const container = getScrollableParent(element);
 
         if (container) {
@@ -1428,6 +1451,7 @@ const initHomeTestimonials = () => {
         let timer = 0;
         let hovered = false;
         let focused = false;
+        let inView = !('IntersectionObserver' in window);
         const autoplay = root.hasAttribute('data-home-testimonials-autoplay');
         const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         const canHover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
@@ -1454,7 +1478,7 @@ const initHomeTestimonials = () => {
         const startAutoplay = () => {
             stopAutoplay();
 
-            if (!autoplay || reduceMotion || hovered || focused || document.hidden || pageCount < 2) {
+            if (!autoplay || reduceMotion || hovered || focused || document.hidden || pageCount < 2 || !inView) {
                 return;
             }
 
@@ -1648,9 +1672,195 @@ const initHomeTestimonials = () => {
             });
         });
 
+        if ('IntersectionObserver' in window) {
+            const observer = new IntersectionObserver(
+                (entries) => {
+                    inView = entries.some((entry) => entry.isIntersecting);
+                    if (inView) {
+                        startAutoplay();
+                    } else {
+                        stopAutoplay();
+                    }
+                },
+                { threshold: 0.15 },
+            );
+            observer.observe(root);
+        }
+
         render();
         startAutoplay();
     });
+};
+
+const initAlpineTestimonialAutoplay = () => {
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const canHover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    const autoplayDelay = 6000;
+
+    if (reduceMotion) {
+        return;
+    }
+
+    document.querySelectorAll('[x-data][class*="testimonials"]').forEach((root) => {
+        if (root.dataset.testimonialAutoplayReady === 'true' || root.closest('[data-home-testimonials]')) {
+            return;
+        }
+
+        root.dataset.testimonialAutoplayReady = 'true';
+
+        let timer = 0;
+        let hovered = false;
+        let focused = false;
+        let inView = !('IntersectionObserver' in window);
+
+        const alpineData = () => {
+            if (!window.Alpine || typeof window.Alpine.$data !== 'function') {
+                return null;
+            }
+
+            try {
+                return window.Alpine.$data(root);
+            } catch {
+                return null;
+            }
+        };
+
+        const slideCount = () => {
+            const data = alpineData();
+            const total = Number(data?.total);
+
+            if (Number.isFinite(total) && total > 0) {
+                return total;
+            }
+
+            const dots = root.querySelectorAll('[class*="testimonials__dot"]');
+
+            if (dots.length > 0) {
+                return dots.length;
+            }
+
+            return root.querySelector('[aria-label="Next testimonial"]') ? 2 : 0;
+        };
+
+        const stopAutoplay = () => {
+            if (timer) {
+                window.clearInterval(timer);
+                timer = 0;
+            }
+        };
+
+        const advance = () => {
+            const data = alpineData();
+
+            if (data && typeof data.next === 'function') {
+                data.next();
+                return;
+            }
+
+            const nextButton = root.querySelector('[aria-label="Next testimonial"]');
+
+            if (nextButton) {
+                nextButton.click();
+                return;
+            }
+
+            const dots = Array.from(root.querySelectorAll('[class*="testimonials__dot"]'));
+
+            if (dots.length < 2) {
+                return;
+            }
+
+            const activeIndex = dots.findIndex(
+                (dot) => dot.classList.contains('is-active') || dot.getAttribute('aria-selected') === 'true',
+            );
+            dots[(Math.max(activeIndex, 0) + 1) % dots.length]?.click();
+        };
+
+        const startAutoplay = () => {
+            stopAutoplay();
+
+            if (hovered || focused || document.hidden || !inView || slideCount() < 2) {
+                return;
+            }
+
+            timer = window.setInterval(advance, autoplayDelay);
+        };
+
+        if (canHover) {
+            root.addEventListener('mouseenter', () => {
+                hovered = true;
+                stopAutoplay();
+            });
+
+            root.addEventListener('mouseleave', () => {
+                hovered = false;
+                startAutoplay();
+            });
+        }
+
+        root.addEventListener('focusin', (event) => {
+            if (!event.target.matches(':focus-visible')) {
+                return;
+            }
+
+            focused = true;
+            stopAutoplay();
+        });
+
+        root.addEventListener('focusout', (event) => {
+            if (!root.contains(event.relatedTarget)) {
+                focused = false;
+                startAutoplay();
+            }
+        });
+
+        root.addEventListener('click', (event) => {
+            if (event.target.closest('button')) {
+                startAutoplay();
+            }
+        });
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                stopAutoplay();
+                return;
+            }
+
+            startAutoplay();
+        });
+
+        if ('IntersectionObserver' in window) {
+            const observer = new IntersectionObserver(
+                (entries) => {
+                    inView = entries.some((entry) => entry.isIntersecting);
+                    if (inView) {
+                        startAutoplay();
+                    } else {
+                        stopAutoplay();
+                    }
+                },
+                { threshold: 0.15 },
+            );
+            observer.observe(root);
+        }
+
+        startAutoplay();
+    });
+};
+
+const scheduleAlpineTestimonialAutoplay = () => {
+    if (!document.querySelector('[x-data][class*="testimonials"]')) {
+        return;
+    }
+
+    const start = () => initAlpineTestimonialAutoplay();
+
+    if ('requestIdleCallback' in window) {
+        window.requestIdleCallback(start, { timeout: 2500 });
+        return;
+    }
+
+    window.setTimeout(start, 1);
 };
 
 const initAdminToolbar = () => {
@@ -1761,6 +1971,7 @@ const initAdminToolbar = () => {
 const initApp = () => {
     initAdminToolbar();
     initSiteNavbar();
+    initSiteSearch();
     initContactModalTriggers();
     initBlogContactModalAutoOpen();
     initConsentTooltips();
@@ -1768,6 +1979,7 @@ const initApp = () => {
     initArticleToc();
     initHomeHero();
     initHomeTestimonials();
+    scheduleAlpineTestimonialAutoplay();
 };
 
 if (document.readyState === 'loading') {
@@ -1804,6 +2016,7 @@ document.addEventListener('livewire:navigated', () => {
     clearBlogContactModalAutoTimer();
     initAdminToolbar();
     initSiteNavbar();
+    initSiteSearch();
     initContactModalTriggers();
     initBlogContactModalAutoOpen();
     initConsentTooltips();
@@ -1811,4 +2024,5 @@ document.addEventListener('livewire:navigated', () => {
     initArticleToc();
     initHomeHero();
     initHomeTestimonials();
+    scheduleAlpineTestimonialAutoplay();
 });

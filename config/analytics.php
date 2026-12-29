@@ -30,4 +30,19 @@ return [
 
     'trust_country_headers' => (bool) env('ANALYTICS_TRUST_COUNTRY_HEADERS', false),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Asynchronous page view persistence
+    |--------------------------------------------------------------------------
+    |
+    | When enabled and QUEUE_CONNECTION is not "sync", page_views inserts are
+    | queued after the HTTP response. Requires a running queue worker on that
+    | environment before setting ANALYTICS_PAGE_VIEWS_QUEUE=true.
+    |
+    */
+
+    'page_views_queue' => (bool) env('ANALYTICS_PAGE_VIEWS_QUEUE', false),
+
+    'page_views_queue_name' => env('ANALYTICS_QUEUE'),
+
 ];

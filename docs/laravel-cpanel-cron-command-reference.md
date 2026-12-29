@@ -89,6 +89,37 @@ cd /home/devtech/ibntech-core && /usr/local/bin/ea-php84 artisan cms:optimize > 
 `cms:optimize` is the project helper for rebuilding configuration,
 routes, and Blade caches.
 
+### Database migrations (after Git deploy only)
+
+`deploy.sh` does **not** run migrations. Use this only after code deploy,
+site verification, and a database backup, and only when the release adds
+new files under `database/migrations/`.
+
+Always use `--force` in cron (non-interactive). Run from `ibntech-core`.
+
+**Staging** (one-time cron; delete the job after `laravel-migration.log`
+shows success):
+
+```bash
+cd /home/devtech/ibntech-core && /usr/local/bin/ea-php84 artisan migrate:status >> /home/devtech/laravel-migration.log 2>&1 && /usr/local/bin/ea-php84 artisan migrate --force >> /home/devtech/laravel-migration.log 2>&1
+```
+
+**Production** (`/home/ibntech/ibntech-core`, only after staging migrate
+is verified):
+
+```bash
+cd /home/ibntech/ibntech-core && /usr/local/bin/ea-php84 artisan migrate:status >> /home/ibntech/laravel-migration.log 2>&1 && /usr/local/bin/ea-php84 artisan migrate --force >> /home/ibntech/laravel-migration.log 2>&1
+```
+
+Then rebuild caches if you did not use SSH `migrate.sh` (which runs
+`optimize:clear` and `cms:optimize` for you):
+
+```bash
+cd /home/devtech/ibntech-core && /usr/local/bin/ea-php84 artisan optimize:clear && /usr/local/bin/ea-php84 artisan cms:optimize
+```
+
+Full workflow: [`DEPLOYMENT-GitHub-GUIDE.md`](DEPLOYMENT-GitHub-GUIDE.md) §21.
+
 ### Individual caches
 
 ``` bash

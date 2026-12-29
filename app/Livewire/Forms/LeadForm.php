@@ -3,6 +3,7 @@
 namespace App\Livewire\Forms;
 
 use App\Livewire\Concerns\HasReCaptcha;
+use App\Livewire\Concerns\ProtectsFormSubmissions;
 use App\Livewire\Concerns\ProvidesOrganicLeadSource;
 use App\Services\LeadService;
 use Livewire\Component;
@@ -10,6 +11,7 @@ use Livewire\Component;
 class LeadForm extends Component
 {
     use HasReCaptcha;
+    use ProtectsFormSubmissions;
     use ProvidesOrganicLeadSource;
     public string $formName = 'lead';
     public string $pageUrl = '';
@@ -37,7 +39,21 @@ class LeadForm extends Component
 
     public function submit(LeadService $leadService): void
     {
+        $this->sanitizeFormInput();
+
+        if ($this->isAutomatedSpamSubmission()) {
+            $this->respondToAutomatedSpamSubmission();
+
+            return;
+        }
+
         $validated = $this->validate();
+
+        if ($this->rejectSubmissionRateLimit()) {
+            return;
+        }
+
+        $this->recordSubmissionRateLimitHit();
 
         unset($validated['recaptchaToken']);
 
@@ -47,12 +63,20 @@ class LeadForm extends Component
             'page_url' => $validated['pageUrl'],
         ], 'lead');
 
-        $this->reset(['name', 'email', 'company']);
+        $this->reset(['name', 'email', 'company', 'website']);
         $this->formName = 'lead';
         $this->pageUrl = url()->current();
         $this->resetReCaptcha();
         $this->submitted = true;
         $this->dispatch('form-success-revealed');
+    }
+
+    protected function sanitizeFormInput(): void
+    {
+        $this->name = $this->sanitizePublicFormString($this->name);
+        $this->email = strtolower($this->sanitizePublicFormString($this->email));
+        $this->company = $this->company !== null ? $this->sanitizePublicFormString($this->company) : null;
+        $this->sanitizeSpamProtectionFields();
     }
 
     public function render()

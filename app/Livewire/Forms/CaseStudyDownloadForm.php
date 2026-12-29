@@ -4,6 +4,7 @@ namespace App\Livewire\Forms;
 
 use App\Jobs\SendCaseStudyThankYouMail;
 use App\Livewire\Concerns\HasReCaptcha;
+use App\Livewire\Concerns\ProtectsFormSubmissions;
 use App\Livewire\Concerns\ProvidesOrganicLeadSource;
 use App\Models\CaseStudy;
 use App\Services\LeadService;
@@ -13,6 +14,7 @@ use Livewire\Component;
 class CaseStudyDownloadForm extends Component
 {
     use HasReCaptcha;
+    use ProtectsFormSubmissions;
     use ProvidesOrganicLeadSource;
     public string $caseStudySlug = '';
     public string $caseStudyTitle = '';
@@ -49,7 +51,21 @@ class CaseStudyDownloadForm extends Component
 
     public function submit(LeadService $leadService): void
     {
+        $this->sanitizeFormInput();
+
+        if ($this->isAutomatedSpamSubmission()) {
+            $this->respondToAutomatedSpamSubmission();
+
+            return;
+        }
+
         $validated = $this->validate();
+
+        if ($this->rejectSubmissionRateLimit()) {
+            return;
+        }
+
+        $this->recordSubmissionRateLimitHit();
         $caseStudy = CaseStudy::query()
             ->published()
             ->where('slug', $validated['caseStudySlug'])
@@ -84,13 +100,20 @@ class CaseStudyDownloadForm extends Component
             ['slug' => $caseStudy->slug],
         );
 
-        $this->reset(['name', 'email']);
+        $this->reset(['name', 'email', 'website']);
         $this->acceptedTerms = true;
         $this->formName = 'case_study_download';
         $this->pageUrl = url()->current();
         $this->resetReCaptcha();
         $this->submitted = true;
         $this->dispatch('form-success-revealed');
+    }
+
+    protected function sanitizeFormInput(): void
+    {
+        $this->name = $this->sanitizePublicFormString($this->name);
+        $this->email = strtolower($this->sanitizePublicFormString($this->email));
+        $this->sanitizeSpamProtectionFields();
     }
 
     public function render()

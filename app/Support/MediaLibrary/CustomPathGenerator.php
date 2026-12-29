@@ -41,6 +41,12 @@ class CustomPathGenerator implements PathGenerator
             (string) $media->collection_name,
         ]);
 
+        $preserved = $media->getCustomProperty(MediaLibraryRetention::PRESERVED_DIRECTORY);
+
+        if (is_string($preserved) && trim($preserved, '/') !== '') {
+            return static::$resolvedBases[$cacheKey] = trim(str_replace('\\', '/', $preserved), '/');
+        }
+
         if (isset(static::$resolvedBases[$cacheKey])) {
             return static::$resolvedBases[$cacheKey];
         }

@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Livewire\Forms\ContactForm;
 use App\Models\Page;
-use App\Models\SeoMeta;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -85,9 +84,7 @@ class FreeConsultationRemainingPagesTest extends TestCase
             'status' => 'published',
         ]);
 
-        SeoMeta::query()->create([
-            'metable_type' => Page::class,
-            'metable_id' => $page->id,
+        $page->seoMeta()->create([
             'meta_title' => $pageData['seoTitle'],
             'meta_description' => $pageData['title'],
             'canonical_url' => $pageData['canonical'],

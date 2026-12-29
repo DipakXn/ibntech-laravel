@@ -4,6 +4,7 @@ namespace App\Models\Concerns;
 
 use App\Casts\BlockContentCast;
 use App\Support\BlockContent;
+use App\Support\BlockContent\BlockContentMediaMaintenance;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 
@@ -12,19 +13,7 @@ trait HasBlockContent
     protected static function bootHasBlockContent(): void
     {
         static::saved(function (Model $model): void {
-            if (! method_exists($model, 'getMedia')) {
-                return;
-            }
-
-            $activeBlockIds = collect(BlockContent::normalize($model->content))
-                ->map(fn (array $block): ?string => data_get($block, 'data.block_id'))
-                ->filter()
-                ->all();
-
-            $model
-                ->getMedia('content_blocks')
-                ->filter(fn ($media): bool => ! in_array(data_get($media, 'custom_properties.block_id'), $activeBlockIds, true))
-                ->each(fn ($media) => $media->delete());
+            app(BlockContentMediaMaintenance::class)->schedule($model);
         });
     }
 

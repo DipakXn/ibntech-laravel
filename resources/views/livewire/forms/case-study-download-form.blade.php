@@ -2,6 +2,7 @@
     <input type="hidden" wire:model="formName">
     <input type="hidden" wire:model="pageUrl">
     <x-forms.lead-source-hidden />
+    <x-forms.honeypot :id-prefix="'case-study-'.$this->getId()" />
     <input type="hidden" wire:model="caseStudySlug">
     <input type="hidden" wire:model="caseStudyTitle">
 
@@ -50,7 +51,6 @@
     <x-forms.recaptcha />
 
     <button type="submit" class="contact-form__submit case-study-download-form__submit" wire:loading.attr="disabled" wire:target="submit">
-        <span wire:loading.remove>Unlock PDF Download</span>
-        <span wire:loading wire:target="submit">Submitting...</span>
+        <x-forms.submit-button-labels label="Unlock PDF Download" />
     </button>
 </form>

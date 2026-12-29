@@ -4,11 +4,12 @@ namespace App\Livewire\Forms;
 
 use App\Livewire\Concerns\CapturesFormSubmissionPageUrl;
 use App\Livewire\Concerns\HasReCaptcha;
+use App\Livewire\Concerns\ProtectsFormSubmissions;
 use App\Models\LandingPage;
 use App\Repositories\LeadRepository;
 use App\Services\LeadService;
 use App\Support\PathPageUrl;
-use Illuminate\Support\Facades\RateLimiter;
+use App\Support\ReCaptcha\ReCaptchaRuleResolver;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -18,6 +19,7 @@ class LandingInquiryForm extends Component
 {
     use CapturesFormSubmissionPageUrl;
     use HasReCaptcha;
+    use ProtectsFormSubmissions;
 
     public ?string $thankYouUrl = null;
 
@@ -29,9 +31,6 @@ class LandingInquiryForm extends Component
 
     #[Locked]
     public string $formName = '';
-
-    #[Locked]
-    public int $formLoadedAt = 0;
 
     #[Locked]
     public bool $withRecaptcha = false;
@@ -73,8 +72,6 @@ class LandingInquiryForm extends Component
     public string $message = '';
 
     public bool $acceptedTerms = true;
-
-    public string $website = '';
 
     public bool $submitted = false;
 
@@ -126,8 +123,19 @@ class LandingInquiryForm extends Component
             'pageUrl' => ['required', 'url', 'max:2048'],
             'landingPageSlug' => ['required', 'string', 'max:255'],
             'landingPageTitle' => ['required', 'string', 'max:255'],
-            ...($this->withRecaptcha ? $this->getReCaptchaRules() : []),
+            ...($this->shouldApplyReCaptchaValidation() ? $this->getReCaptchaRules() : []),
         ];
+    }
+
+    public function shouldApplyReCaptchaValidation(): bool
+    {
+        return $this->withRecaptcha
+            || app(ReCaptchaRuleResolver::class)->requiresProductionEnforcement();
+    }
+
+    public function showsRecaptchaWidget(): bool
+    {
+        return $this->withRecaptcha && app(ReCaptchaRuleResolver::class)->isConfigured();
     }
 
     protected function messages(): array
@@ -143,13 +151,8 @@ class LandingInquiryForm extends Component
         $this->submitError = null;
         $this->sanitizeInput();
 
-        if ($this->isAutomatedSubmission()) {
-            $landingPage = LandingPage::query()
-                ->published()
-                ->where('slug', $this->landingPageSlug)
-                ->first();
-
-            $this->completeSuccessfully($landingPage);
+        if ($this->isAutomatedSpamSubmission()) {
+            $this->respondToAutomatedSpamSubmission();
 
             return;
         }
@@ -158,13 +161,11 @@ class LandingInquiryForm extends Component
 
         $validated = $this->validate();
 
-        if ($this->isRateLimited()) {
-            $this->addError('email', 'Too many submissions. Please try again shortly.');
-
+        if ($this->rejectSubmissionRateLimit()) {
             return;
         }
 
-        RateLimiter::hit($this->rateLimitKey(), 60);
+        $this->recordSubmissionRateLimitHit();
 
         $landingPage = LandingPage::query()
             ->published()
@@ -187,7 +188,7 @@ class LandingInquiryForm extends Component
 
         unset($validated['acceptedTerms']);
 
-        if ($this->withRecaptcha) {
+        if ($this->shouldApplyReCaptchaValidation()) {
             unset($validated['recaptchaToken']);
         }
 
@@ -211,7 +212,7 @@ class LandingInquiryForm extends Component
             report($exception);
             $this->submitError = 'Something went wrong while sending your message. Please try again.';
 
-            if ($this->withRecaptcha) {
+            if ($this->shouldApplyReCaptchaValidation()) {
                 $this->resetReCaptcha();
             }
 
@@ -225,19 +226,14 @@ class LandingInquiryForm extends Component
 
     protected function sanitizeInput(): void
     {
-        $this->name = $this->sanitizeString($this->name);
-        $this->email = strtolower($this->sanitizeString($this->email));
-        $this->phone = $this->phone !== null ? $this->sanitizeString($this->phone) : null;
-        $this->company = $this->company !== null ? $this->sanitizeString($this->company) : null;
-        $this->resourceType = $this->resourceType !== null ? $this->sanitizeString($this->resourceType) : null;
-        $this->service = $this->service !== null ? $this->sanitizeString($this->service) : null;
-        $this->message = $this->sanitizeString($this->message);
-        $this->website = $this->sanitizeString($this->website);
-    }
-
-    protected function sanitizeString(?string $value): string
-    {
-        return trim(strip_tags((string) $value));
+        $this->name = $this->sanitizePublicFormString($this->name);
+        $this->email = strtolower($this->sanitizePublicFormString($this->email));
+        $this->phone = $this->phone !== null ? $this->sanitizePublicFormString($this->phone) : null;
+        $this->company = $this->company !== null ? $this->sanitizePublicFormString($this->company) : null;
+        $this->resourceType = $this->resourceType !== null ? $this->sanitizePublicFormString($this->resourceType) : null;
+        $this->service = $this->service !== null ? $this->sanitizePublicFormString($this->service) : null;
+        $this->message = $this->sanitizePublicFormString($this->message);
+        $this->sanitizeSpamProtectionFields();
     }
 
     /**
@@ -275,27 +271,9 @@ class LandingInquiryForm extends Component
         return $rules;
     }
 
-    protected function isAutomatedSubmission(): bool
+    protected function submissionRateLimitKey(): string
     {
-        if ($this->website !== '') {
-            return true;
-        }
-
-        if (app()->runningUnitTests()) {
-            return false;
-        }
-
-        return (time() - $this->formLoadedAt) < 2;
-    }
-
-    protected function isRateLimited(): bool
-    {
-        return RateLimiter::tooManyAttempts($this->rateLimitKey(), 5);
-    }
-
-    protected function rateLimitKey(): string
-    {
-        return 'landing-inquiry:'.request()->ip();
+        return 'landing-inquiry:'.(request()->ip() ?? 'unknown');
     }
 
     public function publishedThankYouUrl(): ?string
@@ -320,7 +298,7 @@ class LandingInquiryForm extends Component
         $this->submitted = true;
         $this->dispatch('form-success-revealed');
 
-        if ($this->withRecaptcha) {
+        if ($this->shouldApplyReCaptchaValidation()) {
             $this->resetReCaptcha();
         }
     }

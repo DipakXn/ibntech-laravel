@@ -1,14 +1,10 @@
 #!/bin/bash
 set -euo pipefail
 
-# cPanel sometimes runs without HOME set
-if [ -z "${HOME:-}" ]; then
-  if ! HOME="$(cd ~ && pwd)"; then
-    printf '%s\n' "Refusing to deploy: HOME is unset and ~ could not be resolved." >&2
-    exit 1
-  fi
-  export HOME
-fi
+# shellcheck disable=SC1091
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/deploy-lib.sh"
+
+deploy_ensure_home
 
 LOCK_WAIT_SECONDS=30
 LOG_FILE=""
@@ -16,111 +12,21 @@ BACKUP_ARCHIVE=""
 ROLLBACK_READY=0
 
 die() {
-  local msg="$1"
-  if [ -n "${LOG_FILE:-}" ]; then
-    printf '%s\n' "$msg" >> "$LOG_FILE" || true
-  fi
-  printf '%s\n' "$msg" >&2
-  exit 1
-}
-
-open_deploy_log() {
-  local dir="${1%/}"
-  mkdir -p "$dir" || die "Cannot create log directory $dir"
-  LOG_FILE="$dir/deploy-$(date +%Y%m%d-%H%M%S).log"
-  : > "$LOG_FILE" || die "Cannot write $LOG_FILE"
-  exec > >(tee -a "$LOG_FILE") 2>&1
-  echo "Logging to $LOG_FILE"
+  deploy_die "$1"
 }
 
 SOURCE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)" || die "Cannot resolve deploy.sh directory."
 
-case "${HOME:-}" in
-  /home/devtech)
-    CONFIG_FILE="/home/devtech/deploy-configs/staging/deploy-config.sh"
-    ;;
-  /home/ibntech)
-    CONFIG_FILE="/home/ibntech/deploy-configs/production/deploy-config.sh"
-    ;;
-  *)
-    if [ -n "${HOME:-}" ] && mkdir -p "${HOME}/deploy-logs" 2>/dev/null; then
-      open_deploy_log "${HOME}/deploy-logs"
-    fi
-    die "Refusing to deploy: unknown HOME '${HOME:-}'."
-    ;;
-esac
+deploy_load_and_validate_config "$SOURCE_DIR"
 
-# Log before config, path checks, and the lock. Failures above this line
-# have no account log directory yet.
-open_deploy_log "${HOME}/deploy-logs"
-
-if [ ! -r "$CONFIG_FILE" ]; then
-  die "Cannot read $CONFIG_FILE (permissions?)"
-fi
-
-# The config file lives only on the server and may have been edited on
-# Windows. Strip any CRLF line endings so bash does not see a literal \r
-# at the end of every line. Only do this if the file is writable; if not,
-# log a warning and continue (the source call will still work if the file
-# happens to be LF already).
-if [ -w "$CONFIG_FILE" ]; then
-  if ! /bin/sed -i 's/\r$//' "$CONFIG_FILE"; then
-    echo "WARNING: could not strip CRLF from $CONFIG_FILE (sed failed). Continuing anyway."
-  fi
-else
-  echo "WARNING: $CONFIG_FILE is not writable; CRLF stripping skipped."
-fi
-
-# shellcheck disable=SC1090
-source "$CONFIG_FILE" || die "Failed to read $CONFIG_FILE"
-
-for required_var in DEPLOY_ENV APP_DIR PUBLIC_DIR PHP_BIN COMPOSER_BIN BACKUP_DIR LOG_DIR LOCK_FILE; do
+for required_var in COMPOSER_BIN LOCK_FILE; do
   if [ -z "${!required_var:-}" ]; then
     die "Missing ${required_var} in $CONFIG_FILE"
   fi
 done
 
-if [ "${LOG_DIR%/}" != "${HOME}/deploy-logs" ]; then
-  echo "LOG_DIR is ${LOG_DIR%/}; switching to that log directory."
-  open_deploy_log "$LOG_DIR"
-fi
-
-if [ "$PHP_BIN" = "TO_VERIFY_ON_SERVER" ] || [ "$COMPOSER_BIN" = "TO_VERIFY_ON_SERVER" ]; then
-  die "Set PHP_BIN and COMPOSER_BIN in $CONFIG_FILE before deploying."
-fi
-
-if [ "$HOME" = "/home/devtech" ] && [ "$APP_DIR" != "/home/devtech/ibntech-core" ]; then
-  die "Staging config APP_DIR is not /home/devtech/ibntech-core"
-fi
-
-if [ "$HOME" = "/home/ibntech" ] && [ "$APP_DIR" != "/home/ibntech/ibntech-core" ]; then
-  die "Production config APP_DIR is not /home/ibntech/ibntech-core"
-fi
-
-if [ "$HOME" = "/home/devtech" ] && [ "$PUBLIC_DIR" != "/home/devtech/public_html" ]; then
-  die "Staging config PUBLIC_DIR is not /home/devtech/public_html"
-fi
-
-if [ "$HOME" = "/home/ibntech" ] && [ "$PUBLIC_DIR" != "/home/ibntech/public_html" ]; then
-  die "Production config PUBLIC_DIR is not /home/ibntech/public_html"
-fi
-
-if [ "$APP_DIR" = "$PUBLIC_DIR" ] || [ "$APP_DIR" = "$SOURCE_DIR" ]; then
-  die "APP_DIR must be separate from PUBLIC_DIR and from the Git clone."
-fi
-
-if [[ "$APP_DIR" == *public_html* ]] || [[ "$PUBLIC_DIR" == *ibntech-core* ]]; then
-  die "Refusing to swap the core directory and the document root."
-fi
-
-for required in "$APP_DIR/artisan" "$APP_DIR/.env" "$PUBLIC_DIR/index.php" "$PUBLIC_DIR/uploads"; do
-  if [ ! -e "$required" ]; then
-    die "Missing required path: $required"
-  fi
-done
-
-if [ ! -x "$PHP_BIN" ]; then
-  die "PHP_BIN is not executable: $PHP_BIN"
+if [ "$COMPOSER_BIN" = "TO_VERIFY_ON_SERVER" ]; then
+  die "Set COMPOSER_BIN in $CONFIG_FILE before deploying."
 fi
 
 mkdir -p "$BACKUP_DIR" "$(dirname "$LOCK_FILE")" || die "Cannot create backup or lock directories."
@@ -158,6 +64,7 @@ backup_release() {
     "${paths[@]}"
   ROLLBACK_READY=1
   echo "Backup written: $BACKUP_ARCHIVE"
+  deploy_prune_backup_retention
 }
 
 rollback() {
@@ -189,49 +96,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-acquire_deploy_lock() {
-  local lock_pid="" kill_msg="" kill_rc=0
-
-  if [ -f "$LOCK_FILE" ]; then
-    lock_pid="$(head -n 1 "$LOCK_FILE" 2>/dev/null || true)"
-    lock_pid="${lock_pid//$'\r'/}"
-    lock_pid="${lock_pid#"${lock_pid%%[![:space:]]*}"}"
-    lock_pid="${lock_pid%"${lock_pid##*[![:space:]]}"}"
-
-    if [ -z "$lock_pid" ]; then
-      echo "Lock file $LOCK_FILE has no PID. Refusing to delete it."
-    elif [[ ! "$lock_pid" =~ ^[0-9]+$ ]]; then
-      echo "Lock file $LOCK_FILE PID is not numeric. Refusing to delete it."
-    else
-      set +e
-      kill_msg="$(kill -0 "$lock_pid" 2>&1)"
-      kill_rc=$?
-      set -e
-      if [ "$kill_rc" -eq 0 ]; then
-        echo "Deploy lock PID $lock_pid is still running. Not deleting $LOCK_FILE."
-      elif printf '%s\n' "$kill_msg" | grep -qi 'no such process'; then
-        echo "WARNING: stale deploy lock. PID $lock_pid is not running. Removing $LOCK_FILE"
-        rm -f -- "$LOCK_FILE" || die "Could not remove stale lock $LOCK_FILE"
-      else
-        echo "WARNING: PID check for $lock_pid was uncertain (${kill_msg:-exit $kill_rc}). Refusing to delete $LOCK_FILE."
-      fi
-    fi
-  fi
-
-  touch "$LOCK_FILE" || die "Cannot create $LOCK_FILE"
-  # Do not truncate before flock. A live holder still owns this inode.
-  exec 9<>"$LOCK_FILE" || die "Cannot open $LOCK_FILE"
-
-  echo "Waiting up to ${LOCK_WAIT_SECONDS}s for $LOCK_FILE"
-  if ! flock -w "$LOCK_WAIT_SECONDS" 9; then
-    die "Another deployment still holds $LOCK_FILE after ${LOCK_WAIT_SECONDS}s. Exiting."
-  fi
-
-  printf '%s\n' "$$" > "$LOCK_FILE" || die "Could not record PID in $LOCK_FILE"
-  echo "Lock acquired by PID $$ on $LOCK_FILE"
-}
-
-acquire_deploy_lock
+deploy_acquire_flock_lock "$LOCK_FILE" "$LOCK_WAIT_SECONDS" "Deploy lock"
 
 echo "Deploy started: env=$DEPLOY_ENV host=${SITE_HOST:-unknown} commit=$(git -C "$SOURCE_DIR" rev-parse HEAD)"
 
@@ -275,6 +140,12 @@ cd "$APP_DIR"
   --optimize-autoloader \
   --no-interaction \
   --no-scripts
+
+# --no-scripts skips composer.json post-autoload-dump (package:discover and
+# filament:upgrade). Discover providers now; filament:upgrade runs after caches clear.
+"$PHP_BIN" artisan package:discover --ansi
+
+"$PHP_BIN" "$COMPOSER_BIN" validate --no-check-publish --no-interaction
 
 echo "Copying compiled website files. Uploads and Apache files are left alone."
 
@@ -338,6 +209,8 @@ find "$APP_DIR/bootstrap/cache" -type f ! -name '.gitignore' -delete
 find "$APP_DIR/storage/framework/views" -type f ! -name '.gitignore' -delete
 find "$APP_DIR/storage/framework/cache/data" -type f ! -name '.gitignore' -delete
 "$PHP_BIN" artisan optimize:clear
+# Cache clear removes bootstrap/cache/packages.php; rediscover before optimize commands.
+"$PHP_BIN" artisan package:discover --ansi
 "$PHP_BIN" artisan filament:upgrade
 publish_static_public
 "$PHP_BIN" artisan cms:optimize
@@ -345,9 +218,28 @@ publish_static_public
 "$PHP_BIN" artisan queue:restart
 
 # --- Post-deploy integrity check ---
-echo "Verifying protected paths were not touched."
+echo "Verifying deployment artifacts and protected paths."
 
 integrity_fail=0
+
+if ! "$PHP_BIN" artisan --version; then
+  echo "INTEGRITY FAILURE: artisan --version failed."
+  integrity_fail=1
+fi
+
+if [ ! -f "$APP_DIR/bootstrap/cache/packages.php" ]; then
+  echo "INTEGRITY FAILURE: missing $APP_DIR/bootstrap/cache/packages.php after package discovery."
+  integrity_fail=1
+fi
+
+if ! deploy_verify_linux_config_cache; then
+  integrity_fail=1
+fi
+
+if [ ! -f "$PUBLIC_DIR/build/manifest.json" ]; then
+  echo "WARNING: $PUBLIC_DIR/build/manifest.json is missing (Vite build may not be deployed)."
+fi
+
 for protected in \
   "$APP_DIR/.env" \
   "$APP_DIR/storage" \
@@ -374,6 +266,6 @@ if [ "$integrity_fail" -ne 0 ]; then
   exit 1
 fi
 
-echo "Protected paths verified intact."
+echo "Protected paths and deployment artifacts verified."
 
-echo "Code deployment complete. Database migrations were not run."
+echo "Code deployment complete. Database migrations were not run. Use migrate.sh when approved."

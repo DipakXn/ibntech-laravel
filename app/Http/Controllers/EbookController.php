@@ -74,7 +74,8 @@ class EbookController extends Controller
             $ebooks,
             $resolved,
             'eBooks',
-            'Explore free finance and accounting eBooks from IBN Tech—insights, expert tips & practical guides to sharpen your skills and boost business success.'
+            'Explore free finance and accounting eBooks from IBN Tech—insights, expert tips & practical guides to sharpen your skills and boost business success.',
+            'ebook',
         );
 
         return response()->view('ebooks.index', compact('ebooks'));

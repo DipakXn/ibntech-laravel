@@ -2,6 +2,7 @@
 
 namespace App\Services\Analytics;
 
+use App\Jobs\RecordPageView;
 use App\Models\PageView;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -30,7 +31,13 @@ final class PageViewTracker
         $this->queued = null;
 
         if ($pending instanceof PendingPageView) {
-            $this->record($pending);
+            $resolved = ResolvedPageView::fromPending($pending, $this->content);
+
+            if ($this->usesQueuedPageViews()) {
+                $this->dispatchPageViewJob($resolved);
+            } else {
+                $this->insertPageView($resolved);
+            }
         }
     }
 
@@ -68,20 +75,32 @@ final class PageViewTracker
 
     public function record(PendingPageView $pending): void
     {
-        $content = $this->content->resolve($pending->routeName, $pending->routeParameters);
+        $this->insertPageView(ResolvedPageView::fromPending($pending, $this->content));
+    }
 
-        PageView::query()->create([
-            'visitor_id' => $pending->visitorId,
-            'visited_at' => $pending->visitedAt,
-            'path' => $pending->path,
-            'content_type' => $content['content_type'],
-            'content_id' => $content['content_id'],
-            'referrer_host' => $pending->referrerHost,
-            'country' => $pending->country,
-            'device' => $pending->device,
-            'browser' => $pending->browser,
-            'operating_system' => $pending->operatingSystem,
-        ]);
+    private function usesQueuedPageViews(): bool
+    {
+        if (! config('analytics.page_views_queue')) {
+            return false;
+        }
+
+        return config('queue.default') !== 'sync';
+    }
+
+    private function dispatchPageViewJob(ResolvedPageView $resolved): void
+    {
+        $dispatch = RecordPageView::dispatch($resolved);
+
+        $queueName = config('analytics.page_views_queue_name');
+
+        if (is_string($queueName) && $queueName !== '') {
+            $dispatch->onQueue($queueName);
+        }
+    }
+
+    private function insertPageView(ResolvedPageView $resolved): void
+    {
+        PageView::query()->create($resolved->toAttributes());
     }
 
     private function responseIsPublicHtml(Response $response): bool

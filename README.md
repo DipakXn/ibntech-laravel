@@ -45,16 +45,25 @@ The CMS manages multiple content types (Blog, Articles, Case Studies, eBooks, Wh
 ### Content Types
 | Module | Routes | Download Support |
 |---|---|---|
-| **Pages** (CMS) | `/{slug}` | — |
-| **Blog** | `/blog`, `/blog/{slug}`, `/blog/category/{slug}` | — |
-| **Articles** | `/articles`, `/articles/{slug}` | — |
-| **Case Studies** | `/case-studies`, `/case-studies/{slug}`, `/case-studies/{slug}/download` | ✅ PDF gated download |
-| **eBooks** | `/ebooks`, `/ebooks/{slug}`, `/ebooks/{slug}/download` | ✅ PDF gated download |
-| **White Papers** | `/white-papers`, `/white-papers/{slug}` | — |
-| **Press Releases** | `/press-releases`, `/press-releases/{slug}` | — |
+| **Pages** (CMS) | `/`, `/{slug}` | — |
+| **Blog** | `/blog`, `/blog/{slug}`, `/blog/category/{slug}`, `/blog/category/{slug}/page/{page}` | — |
+| **Articles** | `/article`, `/article/page/{page}`, `/article/{slug}` | — |
+| **Case Studies** | `/case-study`, `/case-study/page/{page}`, `/case-study/{slug}`, `/case-study/{slug}/download` | ✅ PDF gated download |
+| **eBooks** | `/ebook`, `/ebook/page/{page}`, `/ebook/{slug}`, `/ebook/{slug}/download` | ✅ PDF gated download |
+| **White Papers** | `/whitepapers`, `/whitepapers/page/{page}`, `/whitepapers/{slug}` | — |
+| **Press Releases** | `/pressrelease`, `/pressrelease/page/{page}`, `/pressrelease/{slug}` | — |
 | **Industry Pages** | `/industry/{slug}` | — |
-| **Landing Pages** | `/lp/{slug}` | — |
+| **Landing Pages** | `/lp`, `/lp/{slug}` | — |
 | **Newsletter Issues** | `/newsletter`, `/newsletter/{slug}` | — |
+
+Public content URLs are normalized with a trailing slash via `EnsureTrailingSlash` middleware and `PathPageUrl` (for example `/article/my-post/`). Endpoints whose last path segment is `download`, plus admin, Livewire, preview, and static asset paths, do not receive a trailing slash.
+
+Other public routes (see also [SEO System](#13-seo-system)):
+
+- `GET /robots.txt` — dynamic robots.txt from website settings
+- `GET /sitemap.xml`, `/sitemap_index.xml`, and child sitemap XML files
+- `POST /cookie-consent` — cookie consent metrics (throttled)
+- `GET /preview/{type}/{id}` — authenticated CMS preview
 
 ### Lead & Form Capture
 - **Contact Form** — name, email, phone (intl), company, message, terms acceptance
@@ -173,7 +182,7 @@ app/
 ├── Helpers/
 │   └── TemplateHelper.php             # Auto-discovers blade templates per directory
 ├── Http/
-│   ├── Controllers/                   # Thin controllers (12 total)
+│   ├── Controllers/                   # Thin controllers (11 total)
 │   │   ├── BlogController.php
 │   │   ├── ArticleController.php
 │   │   ├── CaseStudyController.php
@@ -184,7 +193,6 @@ app/
 │   │   ├── LandingPageController.php
 │   │   ├── NewsletterController.php
 │   │   ├── PageController.php
-│   │   ├── ContactController.php
 │   │   └── ...
 │   ├── Middleware/
 │   │   └── EnsureTrailingSlash.php    # 301 redirect for trailing-slash consistency
@@ -201,7 +209,7 @@ app/
 ├── Mail/
 │   └── LeadReceivedMail.php           # Markdown mailable for lead notifications
 ├── Models/
-│   ├── Concerns/HasBlockContent.php   # Trait: block content casting + media cleanup
+│   ├── Concerns/HasBlockContent.php   # Trait: block content casting; queues media prune + reference sync
 │   ├── Article.php
 │   ├── Blog.php                       # Reference media library implementation
 │   ├── CaseStudy.php
@@ -210,7 +218,8 @@ app/
 │   ├── Industry.php
 │   ├── LandingPage.php
 │   ├── Lead.php                       # table: form_submissions
-│   ├── Media.php
+│   ├── MediaLibrary.php               # Spatie library host; records use Spatie\MediaLibrary Media
+│   ├── MediaLibraryReference.php      # Media usage index
 │   ├── Newsletter.php
 │   ├── Page.php
 │   ├── PressRelease.php
@@ -270,6 +279,8 @@ public/
 └── robots.txt                         # Local copy. Deploy does not copy it
 
 deploy.sh                                # cPanel deploy script (same on staging and main)
+deploy-lib.sh                            # Shared config bootstrap for deploy.sh and migrate.sh
+migrate.sh                               # Approved migrations only (not run by cPanel)
 .cpanel.yml                              # Runs /bin/bash $PWD/deploy.sh
 deploy-config.sh.example                 # Template only. The filled file stays on the server
 
@@ -431,6 +442,8 @@ Copy `.env.example` to `.env` and configure the following variables:
 | `QUEUE_CONNECTION` | `database` | Can be `redis` |
 | `QUEUE_FAILED_DRIVER` | `database-uuids` | |
 | `QUEUE_MONITOR_MAX` | `100` | Backlog threshold for queue monitor alert |
+| `QUEUE_BUSY_ALERT_TO` | _(empty)_ | Comma-separated queue-busy alert recipients; falls back to administrator users |
+| `QUEUE_BUSY_ALERT_THROTTLE_MINUTES` | `30` | Minimum minutes between busy alerts per connection/queue |
 
 ### Redis (optional)
 
@@ -504,7 +517,9 @@ A relative `MEDIA_ROOT` is resolved from the Laravel base path. On cPanel that w
 php artisan migrate
 ```
 
-Do not run `migrate:fresh`, `migrate:refresh`, `migrate:reset`, or `db:wipe` against a database that already has CMS content. Staging and production migrations are a separate step after code deploy, and `deploy.sh` does not run them.
+Do not run `migrate:fresh`, `migrate:refresh`, `migrate:reset`, or `db:wipe` against a database that already has CMS content. Staging and production migrations are a **separate step after** Git/cPanel code deploy; `deploy.sh` does not run them.
+
+On the server, typical flow: deploy → verify → DB backup → **one-time cPanel cron** from `ibntech-core` with `artisan migrate --force` (log: `laravel-migration.log`), or SSH `./migrate.sh --approve` / `--approve --production`. See [`docs/DEPLOYMENT-GitHub-GUIDE.md`](docs/DEPLOYMENT-GitHub-GUIDE.md) §21.
 
 ### Migration History
 
@@ -590,13 +605,14 @@ An admin-only **Queue Monitor** page is available at `/admin/queue-monitor` disp
 - Jobs failed in the last 24 hours
 - Last 10 failed job exceptions
 - Configurable backlog alert threshold (`QUEUE_MONITOR_MAX`)
+- Actions to retry or delete failed jobs, flush all failed jobs, clear a queue, and signal `queue:restart`
 
 > **No Laravel Horizon is configured.** Queue management is done via the built-in Filament Queue Monitor page.
 
 ### Queue Event Logging (`AppServiceProvider`)
 
 - `JobFailed` events log an error with connection, queue, job class, job ID, and exception details
-- `QueueBusy` events log a warning when pending jobs exceed `QUEUE_MONITOR_MAX`
+- `QueueBusy` events trigger rate-limited logging and optional administrator email alerts (`QUEUE_BUSY_ALERT_TO`, `QUEUE_BUSY_ALERT_THROTTLE_MINUTES`) when pending jobs exceed `QUEUE_MONITOR_MAX`
 
 ---
 
@@ -651,8 +667,9 @@ Two roles are defined in `User.php`:
 | `ROLE_AUTHOR` | `author` | Admin panel access, limited to content management |
 
 ### Access Control
-- `canAccessPanel(Panel $panel)` grants access to users with `administrator` or `author` roles
-- The `isAdministrator()` check also includes a hardcoded fallback for `admin@example.com`
+- `canAccessPanel(Panel $panel)` grants access to active users with `administrator` or `author` roles
+- `isAdministrator()` is the `administrator` role, plus any emails listed in `CMS_LEGACY_SUPER_ADMIN_EMAILS`. Set that variable explicitly in local `.env` (for example `admin@example.com`); leave it empty in production. Run `php artisan cms:audit-administrators` to review effective access.
+- Inactive accounts cannot open the panel
 - The **Queue Monitor** page is restricted to `isAdministrator()` users only
 
 ### Session
@@ -667,7 +684,7 @@ Two roles are defined in `User.php`:
 - **URL:** `/admin`
 - **Default credentials (after seeding):**
   - Email: `admin@example.com`
-  - Password: `password`
+  - Password: `password` on a new local database only. Seeding does not reset an existing user's password. Outside local, set `SEED_ADMIN_PASSWORD` before creating the first seeded accounts.
 
 ### Panel Configuration
 - Brand name: **IBNTECH Control**
@@ -862,6 +879,21 @@ php artisan queue:work --queue=media,default --tries=1 --timeout=900
 ```
 Set `MEDIA_QUEUE_CONNECTION` and `MEDIA_QUEUE=media` in `.env` for dedicated media processing.
 
+Editorial saves dispatch `SyncBlockContentMediaJob` on the `media` queue (config `CMS_BLOCK_CONTENT_MEDIA_QUEUE`) to prune orphaned `content_blocks` files and refresh `media_library_references`. WordPress imports run the same work once per post synchronously. Manual catch-up: `php artisan content-blocks:sync-media --all`.
+
+### Usage index (library delete protection)
+
+Library file usage is tracked in `media_library_references` (indexed by library `media.id`) instead of full-table `LIKE` scans on editorial `content`.
+
+After deploying the migration on each environment:
+
+```bash
+php artisan media-library:backfill-references --apply
+php artisan media-library:verify-references --strict --apply
+```
+
+Until `verify-references --apply` succeeds, the app unions the index with the legacy `LIKE` scan so existing citations stay protected.
+
 ---
 
 ## 16. Artisan Commands
@@ -1027,7 +1059,14 @@ It does not copy, overwrite, or delete:
 - `public/robots.txt` (the CMS writes `ibntech-core/public/robots.txt`; Apache serves `public_html/robots.txt`)
 - `bootstrap/cache/*.php`
 
-Do not run `config:cache` or `cms:optimize` on Windows before pushing. A Windows `bootstrap/cache/config.php` breaks Linux. The script rebuilds those caches on the server. It does not run migrations. After a release that contains new migrations, run `php artisan migrate --force` once for that environment, then remove any one-time cron used to do it.
+Do not run `config:cache` or `cms:optimize` on Windows before pushing. A Windows `bootstrap/cache/config.php` breaks Linux. The script rebuilds those caches on the server, runs `composer install` with `--no-scripts`, then `package:discover` (and again after `optimize:clear`). It does not run migrations.
+
+After deploy, database backup, and verification, apply migrations only when the release includes new migration files:
+
+- **cPanel cron (no SSH):** `cd /home/devtech/ibntech-core && /usr/local/bin/ea-php84 artisan migrate --force >> /home/devtech/laravel-migration.log 2>&1` (production: `/home/ibntech/...`). Delete the cron after the log shows success.
+- **SSH:** `/bin/bash ./migrate.sh --approve` (staging) or `--approve --production` (production) from the Git clone.
+
+Details: [`docs/DEPLOYMENT-GitHub-GUIDE.md`](docs/DEPLOYMENT-GitHub-GUIDE.md) §21.
 
 ### Before the first push
 

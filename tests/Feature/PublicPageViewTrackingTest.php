@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\CmsPreview\CmsPreviewType;
 use App\Filament\Auth\Login;
+use App\Jobs\RecordPageView;
 use App\Models\Article;
 use App\Models\Blog;
 use App\Models\CaseStudy;
@@ -17,11 +18,13 @@ use App\Models\PageView;
 use App\Models\PressRelease;
 use App\Models\User;
 use App\Models\WhitePaper;
+use App\Services\Analytics\ResolvedPageView;
 use App\Services\CmsPreviewService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -211,6 +214,68 @@ class PublicPageViewTrackingTest extends TestCase
         $this->assertSame(0, PageView::query()->count());
     }
 
+    public function test_async_tracking_dispatches_record_page_view_with_resolved_content(): void
+    {
+        Carbon::setTestNow('2026-10-05 12:00:00');
+
+        Queue::fake();
+
+        config([
+            'analytics.page_views_queue' => true,
+            'queue.default' => 'database',
+        ]);
+
+        $page = $this->createPublishedPage();
+
+        $response = $this->browser()->get('/about-us/');
+        $response->assertOk();
+
+        $this->assertSame(0, PageView::query()->count());
+
+        Queue::assertPushed(RecordPageView::class, function (RecordPageView $job) use ($page, $response): bool {
+            $view = $job->pageView;
+
+            return $view->path === '/about-us'
+                && $view->contentType === 'page'
+                && $view->contentId === $page->id
+                && $view->visitorId === $response->getCookie('ibn_visitor')?->getValue();
+        });
+    }
+
+    public function test_record_page_view_job_persists_a_resolved_page_view(): void
+    {
+        Carbon::setTestNow('2026-10-05 12:00:00');
+
+        $page = $this->createPublishedPage();
+        $visitorId = (string) Str::uuid();
+
+        $this->browser()->withUnencryptedCookie('ibn_visitor', $visitorId)->get('/about-us/')->assertOk();
+
+        $stored = PageView::query()->first();
+        $this->assertNotNull($stored);
+
+        PageView::query()->delete();
+
+        $job = new RecordPageView(new ResolvedPageView(
+            visitorId: $visitorId,
+            visitedAt: now()->toIso8601String(),
+            path: '/about-us',
+            contentType: 'page',
+            contentId: $page->id,
+            referrerHost: null,
+            country: null,
+            device: 'desktop',
+            browser: 'Chrome',
+            operatingSystem: 'Windows',
+        ));
+
+        $job->handle();
+
+        $this->assertSame(1, PageView::query()->count());
+        $this->assertSame($visitorId, PageView::query()->value('visitor_id'));
+        $this->assertSame($page->id, PageView::query()->value('content_id'));
+    }
+
     public function test_page_view_schema_is_indexed_and_has_no_ip_or_user_agent_column(): void
     {
         $columns = Schema::getColumnListing('page_views');
@@ -239,6 +304,7 @@ class PublicPageViewTrackingTest extends TestCase
         $this->assertContains(['path'], $indexed);
         $this->assertContains(['content_type', 'content_id'], $indexed);
         $this->assertContains(['visitor_id'], $indexed);
+        $this->assertContains(['visited_at', 'visitor_id'], $indexed);
     }
 
     /**
